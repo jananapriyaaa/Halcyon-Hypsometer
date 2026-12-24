@@ -11,23 +11,105 @@
     <div id="game-shell" class="game-shell">
       <canvas id="game-canvas" aria-label="Halcyon Hypsometer game canvas"></canvas>
 
-      <div class="hud" aria-live="polite">
+      <!-- Top compact HUD (shown during gameplay) -->
+      <div id="game-hud" class="hud hidden" aria-live="polite">
         <div class="hud-left">
-          <span class="badge">PHASE 1</span>
-          <span class="title">Halcyon Hypsometer</span>
+          <button id="menu-btn" class="hud-btn" type="button">← Menu</button>
+          <span id="level-badge" class="badge">LVL 1</span>
+          <span id="level-title" class="title">Calm Horizon</span>
         </div>
         <div class="hud-right">
           <span id="fps-readout" class="metric">FPS: --</span>
-          <span id="res-readout" class="metric">1280×720</span>
+          <button id="hud-sound-btn" class="hud-btn" type="button" aria-pressed="true" title="Toggle Sound">🔊</button>
           <button id="pause-btn" class="hud-btn" type="button" aria-pressed="false">Pause</button>
         </div>
       </div>
 
+      <!-- Screen 1: Main Menu -->
+      <section id="screen-menu" class="screen active" aria-label="Main menu">
+        <div class="menu-hero">
+          <p class="eyebrow">ALTITUDE &amp; HORIZON INSTRUMENT</p>
+          <h1 class="game-title">
+            <span class="title-line">HALCYON</span>
+            <span class="title-line accent">HYPSOMETER</span>
+          </h1>
+          <div class="menu-actions" role="navigation" aria-label="Main menu actions">
+            <button id="btn-play" class="menu-btn primary" type="button">
+              <span class="btn-icon" aria-hidden="true">▶</span>
+              <span>Play</span>
+            </button>
+            <button id="btn-levels" class="menu-btn" type="button">
+              <span class="btn-icon" aria-hidden="true">◈</span>
+              <span>Level Selection</span>
+            </button>
+            <button id="btn-howto" class="menu-btn" type="button">
+              <span class="btn-icon" aria-hidden="true">?</span>
+              <span>How to Play</span>
+            </button>
+            <button id="btn-sound" class="menu-btn" type="button" aria-pressed="true">
+              <span id="sound-icon" class="btn-icon" aria-hidden="true">🔊</span>
+              <span id="sound-label">Sound: On</span>
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Screen 2: Level Selection -->
+      <section id="screen-levels" class="screen" aria-label="Level selection" hidden>
+        <div class="panel-card">
+          <div class="panel-header">
+            <div>
+              <p class="eyebrow">CHOOSE YOUR EXPEDITION</p>
+              <h2>Level Selection</h2>
+            </div>
+            <button class="hud-btn back-to-menu" type="button">← Back</button>
+          </div>
+          <div id="levels-grid" class="levels-grid"></div>
+        </div>
+      </section>
+
+      <!-- Screen 3: How to Play -->
+      <section id="screen-howto" class="screen" aria-label="How to play" hidden>
+        <div class="panel-card howto-card">
+          <div class="panel-header">
+            <div>
+              <p class="eyebrow">INSTRUMENT GUIDE</p>
+              <h2>How to Play</h2>
+            </div>
+            <button class="hud-btn back-to-menu" type="button">← Back</button>
+          </div>
+          <div class="howto-grid">
+            <div class="howto-item">
+              <span class="howto-num">01</span>
+              <h3>Measure the Horizon</h3>
+              <p>Track the glowing altitude reticle as it rises and settles above the ocean swells.</p>
+            </div>
+            <div class="howto-item">
+              <span class="howto-num">02</span>
+              <h3>Hold Steady</h3>
+              <p>Maintain smooth, consistent updates as currents shift across higher difficulty levels.</p>
+            </div>
+            <div class="howto-item">
+              <span class="howto-num">03</span>
+              <h3>Quick Controls</h3>
+              <p>Press <kbd>Space</kbd> or <kbd>Esc</kbd> to pause anytime. Toggle audio from the menu or HUD.</p>
+            </div>
+          </div>
+          <div class="howto-footer">
+            <button id="howto-play-btn" class="menu-btn primary compact" type="button">Start Playing →</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Pause Overlay -->
       <div id="pause-overlay" class="overlay hidden" role="dialog" aria-modal="true" aria-label="Paused">
         <div class="overlay-card">
           <h2>Paused</h2>
           <p>Press <kbd>Space</kbd> or click Resume to continue.</p>
-          <button id="resume-btn" class="hud-btn primary" type="button">Resume</button>
+          <div class="overlay-actions">
+            <button id="resume-btn" class="hud-btn primary" type="button">Resume</button>
+            <button id="pause-menu-btn" class="hud-btn" type="button">Main Menu</button>
+          </div>
         </div>
       </div>
     </div>

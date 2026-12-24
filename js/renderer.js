@@ -3,6 +3,7 @@ import { CONFIG } from "./config.js";
 /**
  * Handles DPR-aware HTML5 Canvas sizing and scales drawing operations
  * cleanly to a fixed logical landscape resolution (1280x720).
+ * Renders the animated ocean waves, glowing particles, and atmosphere.
  */
 export class Renderer {
   constructor(canvas, container) {
@@ -40,7 +41,6 @@ export class Renderer {
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
 
-    // Map logical coordinates to physical canvas pixels
     const totalScaleX = (this.displayWidth * this.dpr) / CONFIG.LOGICAL_WIDTH;
     const totalScaleY = (this.displayHeight * this.dpr) / CONFIG.LOGICAL_HEIGHT;
     ctx.setTransform(totalScaleX, 0, 0, totalScaleY, 0, 0);
@@ -55,35 +55,52 @@ export class Renderer {
     const time = state.prevTime + (state.time - state.prevTime) * alpha;
 
     this._drawSky(ctx, w, h, time);
+    this._drawStars(ctx, state, time);
     this._drawGrid(ctx, w, h);
-    this._drawMountains(ctx, w, h, time);
-    this._drawParticles(ctx, state, alpha);
-    this._drawHypsometerReticle(ctx, w, h, time);
+    this._drawHorizonGlow(ctx, w, h, time);
+    this._drawOceanWaves(ctx, w, h, time);
+    this._drawGlowingParticles(ctx, state, alpha, time);
+
+    if (state.screen === "playing") {
+      this._drawGameplayReticle(ctx, w, h, time, state.selectedLevel);
+    }
   }
 
   _drawSky(ctx, w, h, time) {
-    const gradient = ctx.createLinearGradient(0, 0, 0, h);
+    const gradient = ctx.createLinearGradient(0, 0, 0, h * 0.72);
     gradient.addColorStop(0, CONFIG.COLORS.skyTop);
-    gradient.addColorStop(0.58, CONFIG.COLORS.skyMid);
+    gradient.addColorStop(0.55, CONFIG.COLORS.skyMid);
     gradient.addColorStop(1, CONFIG.COLORS.skyHorizon);
     ctx.fillStyle = gradient;
     ctx.fillRect(0, 0, w, h);
 
-    // Soft oscillating atmospheric glow
-    const glowX = w * 0.5 + Math.sin(time * 0.25) * 32;
-    const glowY = h * 0.42 + Math.cos(time * 0.2) * 14;
-    const radial = ctx.createRadialGradient(glowX, glowY, 12, glowX, glowY, 260);
-    radial.addColorStop(0, CONFIG.COLORS.sunGlow);
-    radial.addColorStop(1, "rgba(255, 224, 150, 0)");
-    ctx.fillStyle = radial;
+    // Luminous atmospheric sun/orb above the ocean horizon
+    const glowX = w * 0.5 + Math.sin(time * 0.18) * 28;
+    const glowY = h * 0.58 + Math.cos(time * 0.15) * 8;
+
+    const outerGlow = ctx.createRadialGradient(glowX, glowY, 18, glowX, glowY, 340);
+    outerGlow.addColorStop(0, CONFIG.COLORS.sunGlow);
+    outerGlow.addColorStop(0.45, CONFIG.COLORS.sunWarm);
+    outerGlow.addColorStop(1, "rgba(124, 224, 255, 0)");
+    ctx.fillStyle = outerGlow;
     ctx.fillRect(0, 0, w, h);
 
     ctx.beginPath();
-    ctx.arc(glowX, glowY, 24, 0, Math.PI * 2);
+    ctx.arc(glowX, glowY, 34, 0, Math.PI * 2);
     ctx.fillStyle = CONFIG.COLORS.sunCore;
-    ctx.globalAlpha = 0.85;
+    ctx.globalAlpha = 0.28;
     ctx.fill();
     ctx.globalAlpha = 1;
+  }
+
+  _drawStars(ctx, state, time) {
+    for (const s of state.stars) {
+      const twinkle = 0.45 + 0.55 * Math.sin(time * s.speed + s.phase);
+      ctx.beginPath();
+      ctx.arc(s.x, s.y, s.radius, 0, Math.PI * 2);
+      ctx.fillStyle = `rgba(220, 244, 255, ${s.alpha * twinkle})`;
+      ctx.fill();
+    }
   }
 
   _drawGrid(ctx, w, h) {
@@ -94,72 +111,142 @@ export class Renderer {
     ctx.beginPath();
     for (let x = step; x < w; x += step) {
       ctx.moveTo(x, 0);
-      ctx.lineTo(x, h);
+      ctx.lineTo(x, h * 0.65);
     }
-    for (let y = step; y < h; y += step) {
+    for (let y = step; y < h * 0.65; y += step) {
       ctx.moveTo(0, y);
       ctx.lineTo(w, y);
     }
     ctx.stroke();
   }
 
-  _drawMountains(ctx, w, h, time) {
-    const drawRidge = (baseY, amp, freq, phase, color) => {
+  _drawHorizonGlow(ctx, w, h, time) {
+    const shimmer = 0.2 + Math.sin(time * 0.9) * 0.05;
+    const band = ctx.createLinearGradient(0, h * 0.56, 0, h * 0.66);
+    band.addColorStop(0, "rgba(86, 194, 255, 0)");
+    band.addColorStop(0.5, `rgba(120, 224, 255, ${shimmer})`);
+    band.addColorStop(1, "rgba(86, 194, 255, 0)");
+    ctx.fillStyle = band;
+    ctx.fillRect(0, h * 0.56, w, h * 0.12);
+  }
+
+  _drawOceanWaves(ctx, w, h, time) {
+    const layers = [
+      {
+        baseY: h * 0.64,
+        amp1: 16,
+        amp2: 8,
+        freq1: 0.0055,
+        freq2: 0.013,
+        speed1: 0.55,
+        speed2: -0.35,
+        fill: CONFIG.COLORS.waveBack,
+        crest: "rgba(130, 226, 255, 0.28)",
+        lineWidth: 2,
+      },
+      {
+        baseY: h * 0.72,
+        amp1: 22,
+        amp2: 11,
+        freq1: 0.0046,
+        freq2: 0.011,
+        speed1: -0.72,
+        speed2: 0.48,
+        fill: CONFIG.COLORS.waveMid,
+        crest: "rgba(110, 212, 255, 0.36)",
+        lineWidth: 2.5,
+      },
+      {
+        baseY: h * 0.81,
+        amp1: 28,
+        amp2: 13,
+        freq1: 0.0038,
+        freq2: 0.009,
+        speed1: 0.92,
+        speed2: -0.58,
+        fill: CONFIG.COLORS.waveFront,
+        crest: "rgba(160, 240, 255, 0.45)",
+        lineWidth: 3,
+      },
+    ];
+
+    for (const layer of layers) {
       ctx.beginPath();
       ctx.moveTo(0, h);
-      for (let x = 0; x <= w; x += 32) {
+      for (let x = 0; x <= w; x += 24) {
         const y =
-          baseY +
-          Math.sin(x * freq + phase) * amp +
-          Math.cos(x * freq * 0.47 - phase * 0.6) * (amp * 0.45);
+          layer.baseY +
+          Math.sin(x * layer.freq1 + time * layer.speed1) * layer.amp1 +
+          Math.cos(x * layer.freq2 + time * layer.speed2) * layer.amp2;
         ctx.lineTo(x, y);
       }
       ctx.lineTo(w, h);
       ctx.closePath();
-      ctx.fillStyle = color;
+      ctx.fillStyle = layer.fill;
       ctx.fill();
-    };
 
-    drawRidge(h * 0.72, 42, 0.0045, time * 0.08, CONFIG.COLORS.mountainFar);
-    drawRidge(h * 0.82, 30, 0.0065, -time * 0.14 + 1.8, CONFIG.COLORS.mountainNear);
-  }
-
-  _drawParticles(ctx, state, alpha) {
-    for (const p of state.particles) {
-      const x = p.prevX + (p.x - p.prevX) * alpha;
-      const y = p.prevY + (p.y - p.prevY) * alpha;
+      // Luminous foam crest
       ctx.beginPath();
-      ctx.arc(x, y, p.radius, 0, Math.PI * 2);
-      ctx.fillStyle = `rgba(210, 236, 255, ${p.alpha})`;
-      ctx.fill();
+      for (let x = 0; x <= w; x += 24) {
+        const y =
+          layer.baseY +
+          Math.sin(x * layer.freq1 + time * layer.speed1) * layer.amp1 +
+          Math.cos(x * layer.freq2 + time * layer.speed2) * layer.amp2;
+        if (x === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      }
+      ctx.strokeStyle = layer.crest;
+      ctx.lineWidth = layer.lineWidth;
+      ctx.stroke();
     }
   }
 
-  _drawHypsometerReticle(ctx, w, h, time) {
+  _drawGlowingParticles(ctx, state, alpha, time) {
+    ctx.save();
+    ctx.globalCompositeOperation = "lighter";
+
+    for (const p of state.particles) {
+      const x = p.prevX + (p.x - p.prevX) * alpha;
+      const y = p.prevY + (p.y - p.prevY) * alpha;
+      const pulse = 0.7 + 0.3 * Math.sin(time * p.pulseSpeed + p.phase);
+      const glowRadius = p.radius * 4.5;
+
+      const grad = ctx.createRadialGradient(x, y, 0, x, y, glowRadius);
+      grad.addColorStop(0, `rgba(${p.color}, ${p.alpha * pulse})`);
+      grad.addColorStop(0.35, `rgba(${p.color}, ${p.alpha * 0.38 * pulse})`);
+      grad.addColorStop(1, `rgba(${p.color}, 0)`);
+
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.arc(x, y, glowRadius, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    ctx.restore();
+  }
+
+  _drawGameplayReticle(ctx, w, h, time, level) {
     const cx = w * 0.5;
-    const cy = h * 0.48 + Math.sin(time * 1.1) * 10;
+    const cy = h * 0.44 + Math.sin(time * 1.1) * 10;
     const pulse = 1 + Math.sin(time * 2.2) * 0.04;
 
     ctx.save();
     ctx.translate(cx, cy);
 
-    // Outer calibrated ring
     ctx.beginPath();
     ctx.arc(0, 0, 92 * pulse, 0, Math.PI * 2);
     ctx.strokeStyle = CONFIG.COLORS.accentSoft;
     ctx.lineWidth = 2;
     ctx.stroke();
 
-    // Inner ring with rotating arc
     ctx.beginPath();
-    const startAngle = time * 0.8;
+    const startAngle = time * 0.85;
     ctx.arc(0, 0, 66, startAngle, startAngle + Math.PI * 1.2);
     ctx.strokeStyle = CONFIG.COLORS.accent;
     ctx.lineWidth = 2.5;
     ctx.lineCap = "round";
     ctx.stroke();
 
-    // Horizon ticks
     ctx.beginPath();
     ctx.moveTo(-124, 0);
     ctx.lineTo(-76, 0);
@@ -167,20 +254,23 @@ export class Renderer {
     ctx.lineTo(124, 0);
     ctx.moveTo(0, -16);
     ctx.lineTo(0, 16);
-    ctx.strokeStyle = "rgba(232, 241, 250, 0.72)";
+    ctx.strokeStyle = "rgba(232, 241, 250, 0.78)";
     ctx.lineWidth = 1.5;
     ctx.stroke();
 
-    // Foundation status label
     ctx.fillStyle = CONFIG.COLORS.text;
-    ctx.font = "600 18px system-ui, -apple-system, sans-serif";
+    ctx.font = "600 19px system-ui, -apple-system, sans-serif";
     ctx.textAlign = "center";
-    ctx.fillText("SYSTEM READY", 0, 134);
+    ctx.fillText(
+      `LEVEL ${level.id} — ${level.name.toUpperCase()}`,
+      0,
+      134
+    );
 
     ctx.fillStyle = CONFIG.COLORS.textMuted;
     ctx.font = "500 13px ui-monospace, SFMono-Regular, Menlo, monospace";
     const simulatedAlt = (1200 + Math.sin(time * 0.65) * 42).toFixed(1);
-    ctx.fillText(`ALT ${simulatedAlt} m  •  FIXED STEP 60 Hz`, 0, 158);
+    ctx.fillText(`ALT ${simulatedAlt} m  •  TARGET ${level.depth}`, 0, 158);
 
     ctx.restore();
   }

@@ -890,23 +890,47 @@ export class Renderer {
     ctx.fillStyle = state.multiplier > 1 ? "#ffd97d" : "#5ce1e6";
     ctx.fillText(`x${state.multiplier}`, 124, 95);
 
-    // Right: Countdown timer badge
+    // Right: Countdown timer badge with smooth animated bar
+    const maxTime = state.maxTimer || 60;
+    const timeRatio = Math.max(0, Math.min(1, state.timer / maxTime));
     const lowTime = state.timer <= 10;
-    ctx.fillStyle = "rgba(7, 22, 36, 0.72)";
-    ctx.strokeStyle = lowTime ? "rgba(255, 107, 107, 0.75)" : "rgba(120, 224, 232, 0.25)";
+    const warnPulse = lowTime ? 0.55 + 0.45 * Math.sin(state.time * 10) : 1;
+
+    ctx.fillStyle = "rgba(7, 22, 36, 0.76)";
+    ctx.strokeStyle = lowTime
+      ? `rgba(255, 107, 107, ${0.45 + 0.5 * warnPulse})`
+      : "rgba(120, 224, 232, 0.25)";
     ctx.beginPath();
-    ctx.roundRect(w - 134, 60, 110, 44, 12);
+    ctx.roundRect(w - 154, 60, 130, 50, 12);
     ctx.fill();
     ctx.stroke();
 
     ctx.textAlign = "center";
     ctx.fillStyle = CONFIG.COLORS.textMuted;
     ctx.font = "600 10px ui-monospace, SFMono-Regular, Menlo, monospace";
-    ctx.fillText("TIME LEFT", w - 79, 76);
+    ctx.fillText("MISSION TIME", w - 89, 75);
 
     ctx.fillStyle = lowTime ? "#ff7d7d" : "#eef8ff";
     ctx.font = "700 16px ui-monospace, SFMono-Regular, Menlo, monospace";
-    ctx.fillText(`${state.timer.toFixed(1)}s`, w - 79, 95);
+    ctx.fillText(`${state.timer.toFixed(1)}s`, w - 89, 94);
+
+    // Timer progress bar
+    ctx.fillStyle = "rgba(255, 255, 255, 0.12)";
+    ctx.beginPath();
+    ctx.roundRect(w - 142, 100, 106, 4, 999);
+    ctx.fill();
+
+    ctx.fillStyle = lowTime ? "#ff6b6b" : timeRatio < 0.4 ? "#ffd97d" : "#5ce1e6";
+    ctx.beginPath();
+    ctx.roundRect(w - 142, 100, Math.max(2, 106 * timeRatio), 4, 999);
+    ctx.fill();
+
+    // Subtle pulsing red warning border when time is low
+    if (lowTime && state.timer > 0) {
+      ctx.strokeStyle = `rgba(255, 92, 92, ${0.28 * warnPulse})`;
+      ctx.lineWidth = 10;
+      ctx.strokeRect(5, 5, w - 10, 720 - 10);
+    }
 
     // Animated floating combo popups
     for (const p of state.comboPopups) {

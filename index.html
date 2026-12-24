@@ -112,6 +112,19 @@
           </div>
         </div>
       </div>
+
+      <!-- Lose / Time Expired Overlay -->
+      <div id="lose-overlay" class="overlay hidden" role="dialog" aria-modal="true" aria-label="Time Expired">
+        <div class="overlay-card">
+          <p class="eyebrow">MISSION FAILED</p>
+          <h2>Time Expired</h2>
+          <p id="lose-summary">Final Score: 0</p>
+          <div class="overlay-actions">
+            <button id="retry-btn" class="hud-btn primary" type="button">Retry Mission</button>
+            <button id="lose-menu-btn" class="hud-btn" type="button">Main Menu</button>
+          </div>
+        </div>
+      </div>
     </div>
 
     <div class="rotate-prompt" role="status" aria-live="polite">

@@ -72,7 +72,9 @@ function createInitialState() {
     score: 0,
     combo: 0,
     multiplier: 1,
+    maxTimer: 60,
     timer: 60,
+    gameOver: false,
     comboPopups: [],
     tubes: {
       left: { label: "NODE L", boiling: false, pressure: 0, ready: false, errorTimer: 0 },
@@ -121,8 +123,12 @@ function updateState(state, dt) {
   }
 
   // Update countdown timer during active gameplay
-  if (state.screen === "playing" && state.timer > 0) {
+  if (state.screen === "playing" && !state.gameOver && state.timer > 0) {
     state.timer = Math.max(0, state.timer - dt);
+    if (state.timer === 0) {
+      state.gameOver = true;
+      if (state.onTimeExpired) state.onTimeExpired();
+    }
   }
 
   // Update floating combo notifications
@@ -177,6 +183,10 @@ function bootstrap() {
   };
 
   const pauseOverlay = document.getElementById("pause-overlay");
+  const loseOverlay = document.getElementById("lose-overlay");
+  const loseSummary = document.getElementById("lose-summary");
+  const retryBtn = document.getElementById("retry-btn");
+  const loseMenuBtn = document.getElementById("lose-menu-btn");
   const pauseBtn = document.getElementById("pause-btn");
   const resumeBtn = document.getElementById("resume-btn");
   const pauseMenuBtn = document.getElementById("pause-menu-btn");
@@ -195,6 +205,45 @@ function bootstrap() {
   const state = createInitialState();
   const renderer = new Renderer(canvas, shell);
   const audio = new AudioManager();
+
+  state.onTimeExpired = () => {
+    const activeNodes = state.nodes.filter((n) => n.activated).length;
+    loseSummary.textContent = `Score: ${state.score}  •  Nodes: ${activeNodes}/${state.nodes.length}`;
+    loseOverlay.classList.remove("hidden");
+    audio.playClick();
+  };
+
+  const resetMission = () => {
+    state.score = 0;
+    state.combo = 0;
+    state.multiplier = 1;
+    state.timer = state.maxTimer;
+    state.gameOver = false;
+    state.machineActive = false;
+    state.selectedNodeId = 1;
+    state.comboPopups = [];
+    state.ripples = [];
+    state.tubeNotice = "";
+    state.tubeNoticeTimer = 0;
+    state.nodes.forEach((n) => {
+      n.activated = false;
+      n.errorTimer = 0;
+    });
+    state.tubes.left = { label: "NODE L", boiling: false, pressure: 0, ready: false, errorTimer: 0 };
+    state.tubes.right = { label: "NODE R", boiling: false, pressure: 0, ready: false, errorTimer: 0 };
+    loseOverlay.classList.add("hidden");
+  };
+
+  retryBtn.addEventListener("click", () => {
+    audio.playConfirm();
+    resetMission();
+  });
+
+  loseMenuBtn.addEventListener("click", () => {
+    audio.playClick();
+    resetMission();
+    showScreen("menu");
+  });
 
   const loop = new GameLoop({
     update: (dt) => updateState(state, dt),

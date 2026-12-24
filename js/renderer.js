@@ -75,9 +75,10 @@ export class Renderer {
     // 5. Glowing bioluminescent & golden particles
     this._drawGlowingParticles(ctx, state, alpha, time);
 
-    // 6. Measurement node network & player selection (clear central area)
+    // 6. Measurement node network, hypsometer machine & hints
     if (state.screen === "playing") {
       this._drawNodeNetwork(ctx, state, time);
+      this._drawHypsometerMachine(ctx, w, h, state, time);
       this._drawGameplayHint(ctx, w, h, state);
     }
   }
@@ -555,6 +556,192 @@ export class Renderer {
         : "500 11px system-ui, -apple-system, sans-serif";
       ctx.fillText(`${node.altitude} m`, node.x, y + 36);
     }
+  }
+
+  _drawHypsometerMachine(ctx, w, h, state, time) {
+    const cx = w * 0.5;
+    const baseY = h - 78;
+    const leftX = cx - 150;
+    const rightX = cx + 150;
+
+    const activeNodes = state.nodes.filter((n) => n.activated).length;
+    const totalNodes = state.nodes.length;
+    const ratio = activeNodes / totalNodes;
+    const isRunning = state.machineActive || activeNodes > 0;
+    const isFull = activeNodes === totalNodes && totalNodes > 0;
+    const status = isFull
+      ? "LOCKED"
+      : isRunning
+        ? "ACTIVE"
+        : "STANDBY";
+    const statusColor = isFull
+      ? "#ffd97d"
+      : isRunning
+        ? "#5ce1e6"
+        : "#8eb2c4";
+
+    ctx.save();
+
+    // Base chassis platform
+    ctx.fillStyle = "rgba(7, 22, 36, 0.88)";
+    ctx.strokeStyle = isRunning ? "rgba(92, 225, 230, 0.52)" : "rgba(160, 220, 235, 0.24)";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.roundRect(cx - 210, baseY - 12, 420, 32, 14);
+    ctx.fill();
+    ctx.stroke();
+
+    // Connected measurement tubes (left chamber -> center gauge -> right chamber)
+    const drawTube = (x1, y1, x2, y2, flowOffset) => {
+      ctx.beginPath();
+      ctx.moveTo(x1, y1);
+      ctx.bezierCurveTo(x1, y1 - 36, x2, y2 - 36, x2, y2);
+      ctx.strokeStyle = "rgba(14, 42, 62, 0.9)";
+      ctx.lineWidth = 14;
+      ctx.lineCap = "round";
+      ctx.stroke();
+
+      ctx.strokeStyle = isRunning
+        ? "rgba(92, 225, 230, 0.45)"
+        : "rgba(160, 220, 235, 0.22)";
+      ctx.lineWidth = 10;
+      ctx.stroke();
+
+      // Animated fluid pulse dots inside tube when active
+      if (isRunning) {
+        ctx.save();
+        ctx.setLineDash([12, 18]);
+        ctx.lineDashOffset = -(time * (isFull ? 90 : 52) + flowOffset);
+        ctx.strokeStyle = isFull ? "#ffd97d" : "#5ce1e6";
+        ctx.lineWidth = 4;
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // Glass highlight
+      ctx.strokeStyle = "rgba(255, 255, 255, 0.22)";
+      ctx.lineWidth = 2;
+      ctx.stroke();
+    };
+
+    drawTube(leftX + 24, baseY - 46, cx - 28, baseY - 46, 0);
+    drawTube(cx + 28, baseY - 46, rightX - 24, baseY - 46, 15);
+
+    // Helper to draw each hypsometer chamber (Node L & Node R)
+    const drawChamber = (x, label, levelRatio, phase, accent) => {
+      const topY = baseY - 96;
+      const cw = 48;
+      const ch = 84;
+      const fluidH = Math.max(12, ch * (0.28 + levelRatio * 0.62));
+      const wobble = isRunning ? Math.sin(time * 4.2 + phase) * 3 : 0;
+
+      // Metallic end cap
+      ctx.fillStyle = "#16394e";
+      ctx.strokeStyle = accent;
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.roundRect(x - cw * 0.5 - 4, topY - 8, cw + 8, 12, 5);
+      ctx.fill();
+      ctx.stroke();
+
+      // Glass cylinder
+      ctx.fillStyle = "rgba(8, 28, 44, 0.82)";
+      ctx.strokeStyle = isRunning ? accent : "rgba(160, 220, 235, 0.36)";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.roundRect(x - cw * 0.5, topY, cw, ch, 8);
+      ctx.fill();
+      ctx.stroke();
+
+      // Animated fluid column
+      ctx.save();
+      ctx.beginPath();
+      ctx.roundRect(x - cw * 0.5 + 3, topY + 3, cw - 6, ch - 6, 5);
+      ctx.clip();
+
+      const fluidTop = topY + ch - fluidH + wobble;
+      const grad = ctx.createLinearGradient(0, fluidTop, 0, topY + ch);
+      if (isFull) {
+        grad.addColorStop(0, "rgba(255, 226, 148, 0.92)");
+        grad.addColorStop(1, "rgba(232, 168, 62, 0.72)");
+      } else {
+        grad.addColorStop(0, "rgba(92, 225, 230, 0.88)");
+        grad.addColorStop(1, "rgba(20, 124, 152, 0.72)");
+      }
+      ctx.fillStyle = grad;
+      ctx.fillRect(x - cw * 0.5, fluidTop, cw, fluidH + 10);
+
+      // Rising bubbles inside active fluid
+      if (isRunning) {
+        for (let i = 0; i < 3; i++) {
+          const bPhase = (time * (0.9 + i * 0.25) + phase + i * 0.4) % 1;
+          const bx = x - 10 + i * 10 + Math.sin(time * 3 + i) * 2;
+          const by = topY + ch - bPhase * fluidH;
+          ctx.beginPath();
+          ctx.arc(bx, by, 2.2, 0, Math.PI * 2);
+          ctx.fillStyle = "rgba(255, 255, 255, 0.65)";
+          ctx.fill();
+        }
+      }
+      ctx.restore();
+
+      // Graduation tick marks
+      ctx.strokeStyle = "rgba(238, 248, 255, 0.42)";
+      ctx.lineWidth = 1;
+      for (let t = 1; t <= 4; t++) {
+        const ty = topY + (ch / 5) * t;
+        ctx.beginPath();
+        ctx.moveTo(x - cw * 0.5 + 4, ty);
+        ctx.lineTo(x - cw * 0.5 + 12, ty);
+        ctx.stroke();
+      }
+
+      // Label
+      ctx.fillStyle = CONFIG.COLORS.text;
+      ctx.font = "700 10px ui-monospace, SFMono-Regular, Menlo, monospace";
+      ctx.textAlign = "center";
+      ctx.fillText(label, x, baseY + 8);
+    };
+
+    const leftLevel = Math.min(1, ratio + (isRunning ? Math.sin(time * 1.8) * 0.08 : 0));
+    const rightLevel = Math.min(1, ratio + (isRunning ? Math.cos(time * 1.8) * 0.08 : 0));
+    drawChamber(leftX, "NODE L", Math.max(0, leftLevel), 0, isFull ? "#ffd97d" : "#5ce1e6");
+    drawChamber(rightX, "NODE R", Math.max(0, rightLevel), 1.7, isFull ? "#ffd97d" : "#5ce1e6");
+
+    // Central pressure gauge / valve dial
+    const gaugeY = baseY - 46;
+    ctx.beginPath();
+    ctx.arc(cx, gaugeY, 28, 0, Math.PI * 2);
+    ctx.fillStyle = "#081c2c";
+    ctx.fill();
+    ctx.strokeStyle = statusColor;
+    ctx.lineWidth = 2.6;
+    ctx.stroke();
+
+    // Gauge needle
+    const targetAngle = -Math.PI * 0.78 + ratio * Math.PI * 1.56;
+    const jitter = isRunning ? Math.sin(time * 6.5) * 0.05 : 0;
+    const angle = targetAngle + jitter;
+    ctx.beginPath();
+    ctx.moveTo(cx, gaugeY);
+    ctx.lineTo(cx + Math.cos(angle) * 18, gaugeY + Math.sin(angle) * 18);
+    ctx.strokeStyle = isFull ? "#ffd97d" : "#eef8ff";
+    ctx.lineWidth = 2.4;
+    ctx.lineCap = "round";
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.arc(cx, gaugeY, 3.5, 0, Math.PI * 2);
+    ctx.fillStyle = statusColor;
+    ctx.fill();
+
+    // Machine operating status badge
+    ctx.fillStyle = statusColor;
+    ctx.font = "700 11px ui-monospace, SFMono-Regular, Menlo, monospace";
+    ctx.textAlign = "center";
+    ctx.fillText(`HYPSOMETER: ${status}`, cx, baseY + 8);
+
+    ctx.restore();
   }
 
   _drawGameplayHint(ctx, w, h, state) {

@@ -68,6 +68,7 @@ function createInitialState() {
     edges,
     selectedNodeId: 1,
     hoveredNodeId: null,
+    machineActive: false,
     ripples: [],
   };
 }
@@ -311,6 +312,7 @@ function bootstrap() {
     const node = state.nodes.find((n) => n.id === nodeId);
     if (!node) return;
     node.activated = !node.activated;
+    state.machineActive = state.nodes.some((n) => n.activated);
     audio.playConfirm();
     spawnRipple(node, node.activated ? "#ffd97d" : "#5ce1e6");
   };

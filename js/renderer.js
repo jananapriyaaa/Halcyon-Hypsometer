@@ -75,9 +75,10 @@ export class Renderer {
     // 5. Glowing bioluminescent & golden particles
     this._drawGlowingParticles(ctx, state, alpha, time);
 
-    // 6. Vertical elevation shafts, node network, hypsometer machine & combo HUD
+    // 6. Vertical elevation shafts, obstacles, node network, hypsometer machine & combo HUD
     if (state.screen === "playing") {
       this._drawElevationShafts(ctx, w, h, state);
+      this._drawObstacles(ctx, w, h, state, time);
       this._drawNodeNetwork(ctx, state, time);
       this._drawHypsometerMachine(ctx, w, h, state, time);
       this._drawComboHUD(ctx, w, state);
@@ -497,6 +498,107 @@ export class Renderer {
       w * 0.5,
       barY - 8
     );
+
+    ctx.restore();
+  }
+
+  _drawObstacles(ctx, w, h, state, time) {
+    const obs = state.obstacles;
+    if (!obs) return;
+
+    ctx.save();
+
+    // 5. Water-level hazard band (changes available low routes)
+    const waterY = obs.waterHazard.level;
+    const waterGrad = ctx.createLinearGradient(0, waterY, 0, 445);
+    waterGrad.addColorStop(0, "rgba(255, 130, 110, 0.22)");
+    waterGrad.addColorStop(1, "rgba(18, 92, 118, 0.14)");
+    ctx.fillStyle = waterGrad;
+    ctx.fillRect(260, waterY, 760, Math.max(0, 445 - waterY));
+    ctx.beginPath();
+    ctx.moveTo(260, waterY);
+    ctx.lineTo(1020, waterY);
+    ctx.strokeStyle = "rgba(255, 168, 120, 0.6)";
+    ctx.setLineDash([8, 6]);
+    ctx.lineWidth = 1.6;
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    // 2. Crystal barriers on blocked edges
+    for (const [aId, bId] of obs.crystalEdges) {
+      const a = state.nodes.find((n) => n.id === aId);
+      const b = state.nodes.find((n) => n.id === bId);
+      if (!a || !b) continue;
+      const mx = (a.x + b.x) * 0.5;
+      const my = (a.y + b.y) * 0.5;
+
+      ctx.save();
+      ctx.translate(mx, my);
+      ctx.beginPath();
+      ctx.moveTo(0, -16);
+      ctx.lineTo(12, 0);
+      ctx.lineTo(0, 16);
+      ctx.lineTo(-12, 0);
+      ctx.closePath();
+      ctx.fillStyle = "rgba(165, 232, 255, 0.72)";
+      ctx.fill();
+      ctx.strokeStyle = "#ffffff";
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // 1. Moon-tide eddy (moving swirling current)
+    const eddy = obs.eddy;
+    ctx.save();
+    ctx.translate(eddy.x, eddy.y);
+    ctx.rotate(time * 2.1);
+    const eddyGrad = ctx.createRadialGradient(0, 0, 6, 0, 0, eddy.radius);
+    eddyGrad.addColorStop(0, "rgba(64, 210, 235, 0.38)");
+    eddyGrad.addColorStop(1, "rgba(12, 62, 92, 0)");
+    ctx.fillStyle = eddyGrad;
+    ctx.beginPath();
+    ctx.arc(0, 0, eddy.radius, 0, Math.PI * 2);
+    ctx.fill();
+
+    for (let i = 0; i < 3; i++) {
+      const start = (i * Math.PI * 2) / 3;
+      ctx.beginPath();
+      ctx.arc(0, 0, eddy.radius * 0.65, start, start + Math.PI * 0.45);
+      ctx.strokeStyle = "rgba(180, 245, 255, 0.7)";
+      ctx.lineWidth = 2.2;
+      ctx.stroke();
+    }
+    ctx.restore();
+
+    // 3. Rotating barrier beam
+    const rot = obs.rotating;
+    const half = rot.length * 0.5;
+    ctx.save();
+    ctx.translate(rot.cx, rot.cy);
+    ctx.rotate(rot.angle);
+    ctx.fillStyle = "rgba(255, 138, 102, 0.85)";
+    ctx.strokeStyle = "#ffd9c2";
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.roundRect(-half, -5, rot.length, 10, 5);
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+
+    // 4. Unstable platform visual indicator ring around E5
+    const unstableNode = state.nodes.find((n) => n.id === obs.unstableNodeId);
+    if (unstableNode) {
+      ctx.beginPath();
+      ctx.arc(unstableNode.x, unstableNode.y, 26, 0, Math.PI * 2);
+      ctx.setLineDash([5, 5]);
+      ctx.strokeStyle = obs.unstableVisible
+        ? "rgba(255, 217, 125, 0.65)"
+        : "rgba(255, 107, 107, 0.8)";
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
 
     ctx.restore();
   }

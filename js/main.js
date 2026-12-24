@@ -76,6 +76,15 @@ function createInitialState() {
     timer: 60,
     gameOver: false,
     comboPopups: [],
+    obstacles: {
+      eddy: { x: 640, y: 295, radius: 42, baseX: 640, baseY: 295, range: 110, speed: 0.7 },
+      crystalEdges: [[2, 3]], // B2 <-> C3 blocked by crystal barrier
+      rotating: { cx: 635, cy: 300, length: 95, angle: 0, speed: 0.55 },
+      unstableNodeId: 5, // E5 temporarily disappears
+      unstableVisible: true,
+      unstableTimer: 0,
+      waterHazard: { level: 0, baseLine: 375, amplitude: 52, speed: 0.45 },
+    },
     tubes: {
       left: { label: "NODE L", boiling: false, pressure: 0, ready: false, errorTimer: 0 },
       right: { label: "NODE R", boiling: false, pressure: 0, ready: false, errorTimer: 0 },
@@ -138,6 +147,16 @@ function updateState(state, dt) {
     popup.alpha -= 0.72 * dt;
     if (popup.alpha <= 0) state.comboPopups.splice(i, 1);
   }
+
+  // Update dynamic obstacles (moon-tide eddy, rotating barrier, unstable platform, water-level hazard)
+  const obs = state.obstacles;
+  obs.eddy.x = obs.eddy.baseX + Math.sin(state.time * obs.eddy.speed) * obs.eddy.range;
+  obs.eddy.y = obs.eddy.baseY + Math.cos(state.time * obs.eddy.speed * 1.4) * 38;
+  obs.rotating.angle += obs.rotating.speed * dt;
+  obs.unstableTimer += dt;
+  obs.unstableVisible = Math.sin(obs.unstableTimer * 0.9) > -0.35;
+  obs.waterHazard.level =
+    obs.waterHazard.baseLine + Math.sin(state.time * obs.waterHazard.speed) * obs.waterHazard.amplitude;
 
   // Update node error shake timers
   for (const node of state.nodes) {
@@ -476,6 +495,59 @@ function bootstrap() {
     spawnRipple(node, "#ffd97d");
   };
 
+  const pointToSegmentDist = (px, py, x1, y1, x2, y2) => {
+    const dx = x2 - x1;
+    const dy = y2 - y1;
+    const lenSq = dx * dx + dy * dy || 1;
+    const t = Math.max(0, Math.min(1, ((px - x1) * dx + (py - y1) * dy) / lenSq));
+    return Math.hypot(px - (x1 + t * dx), py - (y1 + t * dy));
+  };
+
+  const segmentsIntersect = (ax, ay, bx, by, cx, cy, dx, dy) => {
+    const cross = (ux, uy, vx, vy) => ux * vy - uy * vx;
+    const d1 = cross(bx - ax, by - ay, cx - ax, cy - ay);
+    const d2 = cross(bx - ax, by - ay, dx - ax, dy - ay);
+    const d3 = cross(dx - cx, dy - cy, ax - cx, ay - cy);
+    const d4 = cross(dx - cx, dy - cy, bx - cx, by - cy);
+    return d1 * d2 < 0 && d3 * d4 < 0;
+  };
+
+  const getEdgeBlockReason = (a, b) => {
+    const obs = state.obstacles;
+    // 1. Crystal barrier blocks specific routes
+    const isCrystal = obs.crystalEdges.some(
+      ([x, y]) => (x === a.id && y === b.id) || (x === b.id && y === a.id)
+    );
+    if (isCrystal) return "Crystal barrier blocking this route.";
+
+    // 2. Moon-tide eddy blocks moving current path
+    if (pointToSegmentDist(obs.eddy.x, obs.eddy.y, a.x, a.y, b.x, b.y) < obs.eddy.radius - 6) {
+      return "Moon-tide eddy blocking path — wait for it to drift.";
+    }
+
+    // 3. Rotating barrier crosses path
+    const half = obs.rotating.length * 0.5;
+    const rx1 = obs.rotating.cx - Math.cos(obs.rotating.angle) * half;
+    const ry1 = obs.rotating.cy - Math.sin(obs.rotating.angle) * half;
+    const rx2 = obs.rotating.cx + Math.cos(obs.rotating.angle) * half;
+    const ry2 = obs.rotating.cy + Math.sin(obs.rotating.angle) * half;
+    if (segmentsIntersect(a.x, a.y, b.x, b.y, rx1, ry1, rx2, ry2)) {
+      return "Rotating barrier blocking route — wait for gap.";
+    }
+
+    // 4. Unstable platform temporarily unavailable
+    if (b.id === obs.unstableNodeId && !obs.unstableVisible) {
+      return "Unstable platform submerged — wait for it to resurface.";
+    }
+
+    // 5. Water-level hazard submerges low nodes
+    if (b.y > obs.waterHazard.level + 8) {
+      return "High water hazard blocking this node.";
+    }
+
+    return null;
+  };
+
   const navigateConnected = (dx, dy) => {
     const current = state.nodes.find((n) => n.id === state.selectedNodeId);
     if (!current) return;
@@ -501,6 +573,14 @@ function bootstrap() {
     }
 
     if (bestNode) {
+      const blockedReason = getEdgeBlockReason(current, bestNode);
+      if (blockedReason) {
+        state.tubeNotice = blockedReason;
+        state.tubeNoticeTimer = 2.0;
+        spawnRipple(bestNode, "#ff8a8a");
+        audio.playClick();
+        return;
+      }
       state.selectedNodeId = bestNode.id;
       audio.playHover();
       spawnRipple(bestNode, "rgba(92, 225, 230, 0.8)");

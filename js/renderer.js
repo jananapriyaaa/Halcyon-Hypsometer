@@ -474,7 +474,7 @@ export class Renderer {
       ctx.stroke();
     });
 
-    // Top-center measurement progress bar
+    // Top-center measurement progress bar & guided tutorial for Level 1
     const barW = 280;
     const barH = 8;
     const barX = (w - barW) * 0.5;
@@ -499,10 +499,33 @@ export class Renderer {
       barY - 8
     );
 
+    if (state.selectedLevel && state.selectedLevel.id === 1) {
+      const nextNode = state.nodes
+        .filter((n) => !n.activated)
+        .sort((a, b) => a.order - b.order)[0];
+      let guideText = "";
+      if (nextNode) {
+        guideText = `TUTORIAL: Select & activate ${nextNode.code} (#${nextNode.order} • ${nextNode.altitude} m) to build your combo!`;
+      } else if (!state.tubes.left.ready) {
+        guideText = "TUTORIAL: Click NODE L (or press 1) to start boiling & calibrate.";
+      } else if (!state.tubes.right.ready) {
+        guideText = "TUTORIAL: Click NODE R (or press 2) to finish hypsometer calibration.";
+      } else {
+        guideText = "SHELTERED COVE COMPLETE — All basic elevation measurements recorded!";
+      }
+
+      ctx.fillStyle = "rgba(255, 217, 125, 0.92)";
+      ctx.font = "600 12px system-ui, -apple-system, sans-serif";
+      ctx.fillText(guideText, w * 0.5, barY + 28);
+    }
+
     ctx.restore();
   }
 
   _drawObstacles(ctx, w, h, state, time) {
+    // Level 1 (Sheltered Cove): no active tidal obstacles
+    if (state.selectedLevel && state.selectedLevel.id === 1) return;
+
     const obs = state.obstacles;
     if (!obs) return;
 

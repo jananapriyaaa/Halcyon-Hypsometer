@@ -148,15 +148,17 @@ function updateState(state, dt) {
     if (popup.alpha <= 0) state.comboPopups.splice(i, 1);
   }
 
-  // Update dynamic obstacles (moon-tide eddy, rotating barrier, unstable platform, water-level hazard)
-  const obs = state.obstacles;
-  obs.eddy.x = obs.eddy.baseX + Math.sin(state.time * obs.eddy.speed) * obs.eddy.range;
-  obs.eddy.y = obs.eddy.baseY + Math.cos(state.time * obs.eddy.speed * 1.4) * 38;
-  obs.rotating.angle += obs.rotating.speed * dt;
-  obs.unstableTimer += dt;
-  obs.unstableVisible = Math.sin(obs.unstableTimer * 0.9) > -0.35;
-  obs.waterHazard.level =
-    obs.waterHazard.baseLine + Math.sin(state.time * obs.waterHazard.speed) * obs.waterHazard.amplitude;
+  // Update dynamic obstacles only on levels > 1 (Level 1: Sheltered Cove has no active tidal obstacles)
+  if (state.selectedLevel.id > 1) {
+    const obs = state.obstacles;
+    obs.eddy.x = obs.eddy.baseX + Math.sin(state.time * obs.eddy.speed) * obs.eddy.range;
+    obs.eddy.y = obs.eddy.baseY + Math.cos(state.time * obs.eddy.speed * 1.4) * 38;
+    obs.rotating.angle += obs.rotating.speed * dt;
+    obs.unstableTimer += dt;
+    obs.unstableVisible = Math.sin(obs.unstableTimer * 0.9) > -0.35;
+    obs.waterHazard.level =
+      obs.waterHazard.baseLine + Math.sin(state.time * obs.waterHazard.speed) * obs.waterHazard.amplitude;
+  }
 
   // Update node error shake timers
   for (const node of state.nodes) {
@@ -513,6 +515,9 @@ function bootstrap() {
   };
 
   const getEdgeBlockReason = (a, b) => {
+    // Level 1 (Sheltered Cove): beginner-friendly with no active tidal obstacles
+    if (state.selectedLevel.id === 1) return null;
+
     const obs = state.obstacles;
     // 1. Crystal barrier blocks specific routes
     const isCrystal = obs.crystalEdges.some(

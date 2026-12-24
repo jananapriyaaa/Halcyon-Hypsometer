@@ -13,7 +13,7 @@ export const CONFIG = Object.freeze({
 
   // Level definitions for the Level Selection screen
   LEVELS: Object.freeze([
-    { id: 1, name: "Calm Horizon", difficulty: "Easy", depth: "120 m", unlocked: true },
+    { id: 1, name: "Sheltered Cove", difficulty: "Beginner", depth: "120 m", unlocked: true },
     { id: 2, name: "Azure Drift", difficulty: "Easy", depth: "280 m", unlocked: true },
     { id: 3, name: "Tradewind Ridge", difficulty: "Normal", depth: "460 m", unlocked: true },
     { id: 4, name: "Thermal Current", difficulty: "Normal", depth: "720 m", unlocked: true },

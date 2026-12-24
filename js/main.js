@@ -69,6 +69,12 @@ function createInitialState() {
     selectedNodeId: 1,
     hoveredNodeId: null,
     machineActive: false,
+    tubes: {
+      left: { label: "NODE L", boiling: false, pressure: 0, ready: false, errorTimer: 0 },
+      right: { label: "NODE R", boiling: false, pressure: 0, ready: false, errorTimer: 0 },
+    },
+    tubeNotice: "",
+    tubeNoticeTimer: 0,
     ripples: [],
   };
 }
@@ -107,6 +113,29 @@ function updateState(state, dt) {
     if (r.alpha <= 0) {
       state.ripples.splice(i, 1);
     }
+  }
+
+  // Update barometric tubes (boiling -> rising pressure -> ready)
+  for (const key of ["left", "right"]) {
+    const tube = state.tubes[key];
+    if (tube.errorTimer > 0) tube.errorTimer = Math.max(0, tube.errorTimer - dt);
+    if (tube.boiling && !tube.ready) {
+      tube.pressure = Math.min(1, tube.pressure + 0.34 * dt);
+      if (tube.pressure >= 1) {
+        tube.ready = true;
+        tube.boiling = false;
+        state.tubeNotice =
+          key === "left"
+            ? "NODE L calibrated! Now activate NODE R."
+            : "Both barometric tubes calibrated — target state reached!";
+        state.tubeNoticeTimer = 3.2;
+      }
+    }
+  }
+
+  if (state.tubeNoticeTimer > 0) {
+    state.tubeNoticeTimer = Math.max(0, state.tubeNoticeTimer - dt);
+    if (state.tubeNoticeTimer === 0) state.tubeNotice = "";
   }
 }
 
@@ -361,9 +390,60 @@ function bootstrap() {
     canvas.style.cursor = "default";
   });
 
+  const findTubeAt = (x, y) => {
+    const cx = CONFIG.LOGICAL_WIDTH * 0.5;
+    const baseY = CONFIG.LOGICAL_HEIGHT - 78;
+    const leftX = cx - 150;
+    const rightX = cx + 150;
+    const topY = baseY - 104;
+    const bottomY = baseY + 12;
+
+    if (y >= topY && y <= bottomY) {
+      if (x >= leftX - 34 && x <= leftX + 34) return "left";
+      if (x >= rightX - 34 && x <= rightX + 34) return "right";
+    }
+    return null;
+  };
+
+  const activateTube = (key) => {
+    const tube = state.tubes[key];
+    if (!tube) return;
+
+    // Enforce activation sequence: NODE L must reach READY before NODE R
+    if (key === "right" && !state.tubes.left.ready) {
+      tube.errorTimer = 0.65;
+      state.tubeNotice = "Sequence blocked: Calibrate NODE L first.";
+      state.tubeNoticeTimer = 2.6;
+      audio.playClick();
+      return;
+    }
+
+    if (tube.ready) {
+      state.tubeNotice = `${tube.label} already at required measurement state.`;
+      state.tubeNoticeTimer = 2.0;
+      audio.playHover();
+      return;
+    }
+
+    if (!tube.boiling) {
+      tube.boiling = true;
+      state.machineActive = true;
+      state.tubeNotice = `${tube.label} boiling started — pressure rising...`;
+      state.tubeNoticeTimer = 2.4;
+      audio.playConfirm();
+    }
+  };
+
   canvas.addEventListener("click", (event) => {
     if (state.screen !== "playing" || loop.paused) return;
     const { x, y } = getLogicalPointer(event);
+
+    const tubeKey = findTubeAt(x, y);
+    if (tubeKey) {
+      activateTube(tubeKey);
+      return;
+    }
+
     const target = findNodeAt(x, y);
     if (!target) return;
 
@@ -416,6 +496,14 @@ function bootstrap() {
       case "KeyE":
         event.preventDefault();
         activateNode(state.selectedNodeId);
+        break;
+      case "Digit1":
+        event.preventDefault();
+        activateTube("left");
+        break;
+      case "Digit2":
+        event.preventDefault();
+        activateTube("right");
         break;
       default:
         break;

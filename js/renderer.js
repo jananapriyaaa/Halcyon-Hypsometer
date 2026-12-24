@@ -564,21 +564,30 @@ export class Renderer {
     const leftX = cx - 150;
     const rightX = cx + 150;
 
+    const leftTube = state.tubes.left;
+    const rightTube = state.tubes.right;
+    const bothReady = leftTube.ready && rightTube.ready;
+    const anyBoiling = leftTube.boiling || rightTube.boiling;
+
     const activeNodes = state.nodes.filter((n) => n.activated).length;
     const totalNodes = state.nodes.length;
-    const ratio = activeNodes / totalNodes;
-    const isRunning = state.machineActive || activeNodes > 0;
-    const isFull = activeNodes === totalNodes && totalNodes > 0;
+    const ratio = (leftTube.pressure + rightTube.pressure) * 0.5;
+    const isRunning = state.machineActive || activeNodes > 0 || anyBoiling || bothReady;
+    const isFull = bothReady;
     const status = isFull
-      ? "LOCKED"
-      : isRunning
-        ? "ACTIVE"
-        : "STANDBY";
+      ? "CALIBRATED"
+      : anyBoiling
+        ? "BOILING"
+        : isRunning
+          ? "ACTIVE"
+          : "STANDBY";
     const statusColor = isFull
       ? "#ffd97d"
-      : isRunning
-        ? "#5ce1e6"
-        : "#8eb2c4";
+      : anyBoiling
+        ? "#ff9f68"
+        : isRunning
+          ? "#5ce1e6"
+          : "#8eb2c4";
 
     ctx.save();
 
@@ -628,85 +637,114 @@ export class Renderer {
     drawTube(cx + 28, baseY - 46, rightX - 24, baseY - 46, 15);
 
     // Helper to draw each hypsometer chamber (Node L & Node R)
-    const drawChamber = (x, label, levelRatio, phase, accent) => {
+    const drawChamber = (x, tube, phase, stepNum) => {
       const topY = baseY - 96;
       const cw = 48;
       const ch = 84;
-      const fluidH = Math.max(12, ch * (0.28 + levelRatio * 0.62));
-      const wobble = isRunning ? Math.sin(time * 4.2 + phase) * 3 : 0;
+      const shakeX = tube.errorTimer > 0 ? Math.sin(time * 55) * 4 : 0;
+      const cxTube = x + shakeX;
+      const levelRatio = tube.pressure;
+      const fluidH = Math.max(14, ch * (0.24 + levelRatio * 0.68));
+      const wobble = tube.boiling ? Math.sin(time * 12 + phase) * 3.5 : isRunning ? Math.sin(time * 3.5 + phase) * 1.8 : 0;
+      const accent =
+        tube.errorTimer > 0
+          ? "#ff6b6b"
+          : tube.ready
+            ? "#ffd97d"
+            : tube.boiling
+              ? "#ff9f68"
+              : "#5ce1e6";
 
       // Metallic end cap
       ctx.fillStyle = "#16394e";
       ctx.strokeStyle = accent;
       ctx.lineWidth = 1.8;
       ctx.beginPath();
-      ctx.roundRect(x - cw * 0.5 - 4, topY - 8, cw + 8, 12, 5);
+      ctx.roundRect(cxTube - cw * 0.5 - 4, topY - 8, cw + 8, 12, 5);
       ctx.fill();
       ctx.stroke();
 
       // Glass cylinder
-      ctx.fillStyle = "rgba(8, 28, 44, 0.82)";
-      ctx.strokeStyle = isRunning ? accent : "rgba(160, 220, 235, 0.36)";
+      ctx.fillStyle = "rgba(8, 28, 44, 0.85)";
+      ctx.strokeStyle = tube.boiling || tube.ready || tube.errorTimer > 0 ? accent : "rgba(160, 220, 235, 0.36)";
       ctx.lineWidth = 2;
       ctx.beginPath();
-      ctx.roundRect(x - cw * 0.5, topY, cw, ch, 8);
+      ctx.roundRect(cxTube - cw * 0.5, topY, cw, ch, 8);
       ctx.fill();
       ctx.stroke();
 
       // Animated fluid column
       ctx.save();
       ctx.beginPath();
-      ctx.roundRect(x - cw * 0.5 + 3, topY + 3, cw - 6, ch - 6, 5);
+      ctx.roundRect(cxTube - cw * 0.5 + 3, topY + 3, cw - 6, ch - 6, 5);
       ctx.clip();
 
       const fluidTop = topY + ch - fluidH + wobble;
       const grad = ctx.createLinearGradient(0, fluidTop, 0, topY + ch);
-      if (isFull) {
-        grad.addColorStop(0, "rgba(255, 226, 148, 0.92)");
-        grad.addColorStop(1, "rgba(232, 168, 62, 0.72)");
+      if (tube.ready) {
+        grad.addColorStop(0, "rgba(255, 226, 148, 0.94)");
+        grad.addColorStop(1, "rgba(232, 168, 62, 0.76)");
+      } else if (tube.boiling) {
+        grad.addColorStop(0, "rgba(255, 176, 108, 0.92)");
+        grad.addColorStop(1, "rgba(22, 148, 172, 0.78)");
       } else {
-        grad.addColorStop(0, "rgba(92, 225, 230, 0.88)");
+        grad.addColorStop(0, "rgba(92, 225, 230, 0.86)");
         grad.addColorStop(1, "rgba(20, 124, 152, 0.72)");
       }
       ctx.fillStyle = grad;
-      ctx.fillRect(x - cw * 0.5, fluidTop, cw, fluidH + 10);
+      ctx.fillRect(cxTube - cw * 0.5, fluidTop, cw, fluidH + 10);
 
-      // Rising bubbles inside active fluid
-      if (isRunning) {
-        for (let i = 0; i < 3; i++) {
-          const bPhase = (time * (0.9 + i * 0.25) + phase + i * 0.4) % 1;
-          const bx = x - 10 + i * 10 + Math.sin(time * 3 + i) * 2;
+      // Rising bubbles (faster and denser while boiling)
+      if (tube.boiling || tube.ready) {
+        const bubbleCount = tube.boiling ? 7 : 3;
+        const speedMult = tube.boiling ? 2.2 : 0.7;
+        for (let i = 0; i < bubbleCount; i++) {
+          const bPhase = (time * (speedMult + i * 0.18) + phase + i * 0.27) % 1;
+          const bx = cxTube - 12 + ((i * 9) % 24) + Math.sin(time * 5 + i) * 2.2;
           const by = topY + ch - bPhase * fluidH;
           ctx.beginPath();
-          ctx.arc(bx, by, 2.2, 0, Math.PI * 2);
-          ctx.fillStyle = "rgba(255, 255, 255, 0.65)";
+          ctx.arc(bx, by, tube.boiling ? 2.5 : 1.9, 0, Math.PI * 2);
+          ctx.fillStyle = "rgba(255, 255, 255, 0.75)";
           ctx.fill();
         }
       }
       ctx.restore();
 
-      // Graduation tick marks
-      ctx.strokeStyle = "rgba(238, 248, 255, 0.42)";
-      ctx.lineWidth = 1;
-      for (let t = 1; t <= 4; t++) {
-        const ty = topY + (ch / 5) * t;
-        ctx.beginPath();
-        ctx.moveTo(x - cw * 0.5 + 4, ty);
-        ctx.lineTo(x - cw * 0.5 + 12, ty);
-        ctx.stroke();
-      }
+      // Vertical pressure indicator bar beside the tube
+      const barX = stepNum === 1 ? cxTube - cw * 0.5 - 12 : cxTube + cw * 0.5 + 6;
+      ctx.fillStyle = "rgba(6, 20, 32, 0.8)";
+      ctx.fillRect(barX, topY + 6, 5, ch - 12);
+      const fillH = (ch - 12) * levelRatio;
+      ctx.fillStyle = accent;
+      ctx.fillRect(barX, topY + 6 + (ch - 12) - fillH, 5, fillH);
+
+      // State badge above the chamber
+      ctx.fillStyle = accent;
+      ctx.font = "700 10px ui-monospace, SFMono-Regular, Menlo, monospace";
+      ctx.textAlign = "center";
+      const badgeText = tube.ready
+        ? "READY"
+        : tube.boiling
+          ? `${Math.round(levelRatio * 100)}%`
+          : `STEP ${stepNum}`;
+      ctx.fillText(badgeText, cxTube, topY - 14);
 
       // Label
       ctx.fillStyle = CONFIG.COLORS.text;
       ctx.font = "700 10px ui-monospace, SFMono-Regular, Menlo, monospace";
-      ctx.textAlign = "center";
-      ctx.fillText(label, x, baseY + 8);
+      ctx.fillText(tube.label, cxTube, baseY + 8);
     };
 
-    const leftLevel = Math.min(1, ratio + (isRunning ? Math.sin(time * 1.8) * 0.08 : 0));
-    const rightLevel = Math.min(1, ratio + (isRunning ? Math.cos(time * 1.8) * 0.08 : 0));
-    drawChamber(leftX, "NODE L", Math.max(0, leftLevel), 0, isFull ? "#ffd97d" : "#5ce1e6");
-    drawChamber(rightX, "NODE R", Math.max(0, rightLevel), 1.7, isFull ? "#ffd97d" : "#5ce1e6");
+    drawChamber(leftX, leftTube, 0, 1);
+    drawChamber(rightX, rightTube, 1.7, 2);
+
+    // Sequence feedback notice above the center gauge
+    if (state.tubeNotice) {
+      ctx.fillStyle = state.tubeNotice.includes("blocked") ? "#ff8a8a" : "#ffd97d";
+      ctx.font = "600 12px system-ui, -apple-system, sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText(state.tubeNotice, cx, baseY - 118);
+    }
 
     // Central pressure gauge / valve dial
     const gaugeY = baseY - 46;

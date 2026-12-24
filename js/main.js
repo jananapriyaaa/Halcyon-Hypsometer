@@ -37,6 +37,26 @@ function createInitialState() {
     phase: Math.random() * Math.PI * 2,
   }));
 
+  const nodes = [
+    { id: 1, code: "A1", x: 300, y: 310, altitude: 120, activated: false },
+    { id: 2, code: "B2", x: 490, y: 225, altitude: 240, activated: false },
+    { id: 3, code: "C3", x: 520, y: 400, altitude: 185, activated: false },
+    { id: 4, code: "D4", x: 750, y: 215, altitude: 310, activated: false },
+    { id: 5, code: "E5", x: 780, y: 395, altitude: 275, activated: false },
+    { id: 6, code: "F6", x: 980, y: 305, altitude: 400, activated: false },
+  ];
+
+  const edges = [
+    [1, 2],
+    [1, 3],
+    [2, 3],
+    [2, 4],
+    [3, 5],
+    [4, 5],
+    [4, 6],
+    [5, 6],
+  ];
+
   return {
     time: 0,
     prevTime: 0,
@@ -44,6 +64,11 @@ function createInitialState() {
     selectedLevel: CONFIG.LEVELS[0],
     particles,
     stars,
+    nodes,
+    edges,
+    selectedNodeId: 1,
+    hoveredNodeId: null,
+    ripples: [],
   };
 }
 
@@ -71,6 +96,15 @@ function updateState(state, dt) {
     if (p.y < -16) {
       p.y = h + 12;
       p.prevY = p.y;
+    }
+  }
+
+  for (let i = state.ripples.length - 1; i >= 0; i--) {
+    const r = state.ripples[i];
+    r.radius += 110 * dt;
+    r.alpha -= 1.45 * dt;
+    if (r.alpha <= 0) {
+      state.ripples.splice(i, 1);
     }
   }
 }
@@ -256,13 +290,133 @@ function bootstrap() {
   pauseBtn.addEventListener("click", togglePause);
   resumeBtn.addEventListener("click", togglePause);
 
+  const getLogicalPointer = (event) => {
+    const rect = canvas.getBoundingClientRect();
+    return {
+      x: ((event.clientX - rect.left) / rect.width) * CONFIG.LOGICAL_WIDTH,
+      y: ((event.clientY - rect.top) / rect.height) * CONFIG.LOGICAL_HEIGHT,
+    };
+  };
+
+  const findNodeAt = (x, y) => {
+    const hitRadius = 30;
+    return state.nodes.find((node) => Math.hypot(node.x - x, node.y - y) <= hitRadius) || null;
+  };
+
+  const spawnRipple = (node, color) => {
+    state.ripples.push({ x: node.x, y: node.y, radius: 18, alpha: 0.9, color });
+  };
+
+  const activateNode = (nodeId) => {
+    const node = state.nodes.find((n) => n.id === nodeId);
+    if (!node) return;
+    node.activated = !node.activated;
+    audio.playConfirm();
+    spawnRipple(node, node.activated ? "#ffd97d" : "#5ce1e6");
+  };
+
+  const navigateConnected = (dx, dy) => {
+    const current = state.nodes.find((n) => n.id === state.selectedNodeId);
+    if (!current) return;
+
+    const neighborIds = state.edges
+      .filter(([a, b]) => a === current.id || b === current.id)
+      .map(([a, b]) => (a === current.id ? b : a));
+
+    let bestNode = null;
+    let bestScore = -Infinity;
+
+    for (const id of neighborIds) {
+      const candidate = state.nodes.find((n) => n.id === id);
+      if (!candidate) continue;
+      const vx = candidate.x - current.x;
+      const vy = candidate.y - current.y;
+      const dist = Math.hypot(vx, vy) || 1;
+      const alignment = (vx * dx + vy * dy) / dist;
+      if (alignment > 0.2 && alignment > bestScore) {
+        bestScore = alignment;
+        bestNode = candidate;
+      }
+    }
+
+    if (bestNode) {
+      state.selectedNodeId = bestNode.id;
+      audio.playHover();
+      spawnRipple(bestNode, "rgba(92, 225, 230, 0.8)");
+    }
+  };
+
+  canvas.addEventListener("mousemove", (event) => {
+    if (state.screen !== "playing" || loop.paused) return;
+    const { x, y } = getLogicalPointer(event);
+    const hovered = findNodeAt(x, y);
+    state.hoveredNodeId = hovered ? hovered.id : null;
+    canvas.style.cursor = hovered ? "pointer" : "default";
+  });
+
+  canvas.addEventListener("mouseleave", () => {
+    state.hoveredNodeId = null;
+    canvas.style.cursor = "default";
+  });
+
+  canvas.addEventListener("click", (event) => {
+    if (state.screen !== "playing" || loop.paused) return;
+    const { x, y } = getLogicalPointer(event);
+    const target = findNodeAt(x, y);
+    if (!target) return;
+
+    if (state.selectedNodeId === target.id) {
+      activateNode(target.id);
+    } else {
+      state.selectedNodeId = target.id;
+      audio.playClick();
+      spawnRipple(target, "rgba(92, 225, 230, 0.85)");
+    }
+  });
+
   window.addEventListener("keydown", (event) => {
     if (state.screen === "playing" && (event.code === "Space" || event.code === "Escape")) {
       event.preventDefault();
       togglePause();
-    } else if (state.screen !== "menu" && event.code === "Escape") {
+      return;
+    }
+
+    if (state.screen !== "menu" && event.code === "Escape") {
       audio.playClick();
       showScreen("menu");
+      return;
+    }
+
+    if (state.screen !== "playing" || loop.paused) return;
+
+    switch (event.code) {
+      case "ArrowRight":
+      case "KeyD":
+        event.preventDefault();
+        navigateConnected(1, 0);
+        break;
+      case "ArrowLeft":
+      case "KeyA":
+        event.preventDefault();
+        navigateConnected(-1, 0);
+        break;
+      case "ArrowUp":
+      case "KeyW":
+        event.preventDefault();
+        navigateConnected(0, -1);
+        break;
+      case "ArrowDown":
+      case "KeyS":
+        event.preventDefault();
+        navigateConnected(0, 1);
+        break;
+      case "Enter":
+      case "KeyE":
+        event.preventDefault();
+        activateNode(state.selectedNodeId);
+        break;
+      default:
+        break;
     }
   });
 

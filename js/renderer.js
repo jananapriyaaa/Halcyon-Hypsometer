@@ -75,9 +75,10 @@ export class Renderer {
     // 5. Glowing bioluminescent & golden particles
     this._drawGlowingParticles(ctx, state, alpha, time);
 
-    // 6. Gameplay reticle (clear central area)
+    // 6. Measurement node network & player selection (clear central area)
     if (state.screen === "playing") {
-      this._drawGameplayReticle(ctx, w, h, time, state.selectedLevel);
+      this._drawNodeNetwork(ctx, state, time);
+      this._drawGameplayHint(ctx, w, h, state);
     }
   }
 
@@ -424,53 +425,151 @@ export class Renderer {
     ctx.restore();
   }
 
-  _drawGameplayReticle(ctx, w, h, time, level) {
-    const cx = w * 0.5;
-    const cy = h * 0.42 + Math.sin(time * 1.1) * 10;
-    const pulse = 1 + Math.sin(time * 2.2) * 0.04;
+  _drawNodeNetwork(ctx, state, time) {
+    const nodes = state.nodes;
+    const edges = state.edges;
+    const selectedId = state.selectedNodeId;
+    const hoveredId = state.hoveredNodeId;
+
+    // 1. Draw connections between nodes
+    for (const [aId, bId] of edges) {
+      const a = nodes.find((n) => n.id === aId);
+      const b = nodes.find((n) => n.id === bId);
+      if (!a || !b) continue;
+
+      const isAdjacentToSelected = a.id === selectedId || b.id === selectedId;
+      const bothActive = a.activated && b.activated;
+
+      ctx.beginPath();
+      ctx.moveTo(a.x, a.y);
+      ctx.lineTo(b.x, b.y);
+
+      if (bothActive) {
+        ctx.strokeStyle = "rgba(255, 217, 125, 0.75)";
+        ctx.lineWidth = 3.2;
+      } else if (isAdjacentToSelected) {
+        ctx.strokeStyle = "rgba(92, 225, 230, 0.62)";
+        ctx.lineWidth = 2.6;
+      } else {
+        ctx.strokeStyle = "rgba(160, 220, 235, 0.24)";
+        ctx.lineWidth = 1.6;
+      }
+      ctx.stroke();
+    }
+
+    // 2. Draw activation ripples
+    for (const r of state.ripples) {
+      ctx.beginPath();
+      ctx.arc(r.x, r.y, r.radius, 0, Math.PI * 2);
+      ctx.strokeStyle = r.color;
+      ctx.globalAlpha = r.alpha;
+      ctx.lineWidth = 2.5;
+      ctx.stroke();
+    }
+    ctx.globalAlpha = 1;
+
+    // 3. Draw measurement nodes
+    for (const node of nodes) {
+      const isSelected = node.id === selectedId;
+      const isHovered = node.id === hoveredId;
+      const bob = Math.sin(time * 1.6 + node.id * 0.9) * 3;
+      const y = node.y + bob;
+
+      // Soft outer aura for selected / active nodes
+      if (isSelected || node.activated || isHovered) {
+        const auraRadius = isSelected ? 42 + Math.sin(time * 4) * 4 : 32;
+        const grad = ctx.createRadialGradient(node.x, y, 6, node.x, y, auraRadius);
+        const auraColor = node.activated
+          ? "255, 217, 125"
+          : "92, 225, 230";
+        grad.addColorStop(0, `rgba(${auraColor}, ${isSelected ? 0.38 : 0.22})`);
+        grad.addColorStop(1, `rgba(${auraColor}, 0)`);
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.arc(node.x, y, auraRadius, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Hover ring
+      if (isHovered && !isSelected) {
+        ctx.beginPath();
+        ctx.arc(node.x, y, 25, 0, Math.PI * 2);
+        ctx.strokeStyle = "rgba(238, 248, 255, 0.55)";
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+      }
+
+      // Animated selection ring
+      if (isSelected) {
+        const ringPulse = 27 + Math.sin(time * 4.5) * 2.5;
+        ctx.beginPath();
+        ctx.arc(node.x, y, ringPulse, 0, Math.PI * 2);
+        ctx.strokeStyle = node.activated ? CONFIG.COLORS.gold : CONFIG.COLORS.accent;
+        ctx.lineWidth = 2.4;
+        ctx.stroke();
+
+        // Rotating calibration ticks
+        ctx.save();
+        ctx.translate(node.x, y);
+        ctx.rotate(time * 0.9);
+        ctx.beginPath();
+        for (let i = 0; i < 4; i++) {
+          const angle = (i * Math.PI) / 2;
+          ctx.moveTo(Math.cos(angle) * 31, Math.sin(angle) * 31);
+          ctx.lineTo(Math.cos(angle) * 38, Math.sin(angle) * 38);
+        }
+        ctx.strokeStyle = "rgba(238, 248, 255, 0.78)";
+        ctx.lineWidth = 1.8;
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // Node core circle
+      ctx.beginPath();
+      ctx.arc(node.x, y, 16, 0, Math.PI * 2);
+      ctx.fillStyle = node.activated
+        ? "#ffd97d"
+        : isSelected
+          ? "#5ce1e6"
+          : "#0f3a52";
+      ctx.fill();
+      ctx.strokeStyle = node.activated
+        ? "#fff4cf"
+        : isSelected
+          ? "#e8fbff"
+          : "rgba(120, 224, 232, 0.65)";
+      ctx.lineWidth = 2;
+      ctx.stroke();
+
+      // Node ID / label
+      ctx.fillStyle = node.activated || isSelected ? "#061826" : CONFIG.COLORS.text;
+      ctx.font = "700 12px ui-monospace, SFMono-Regular, Menlo, monospace";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(node.code, node.x, y + 0.5);
+
+      ctx.textBaseline = "alphabetic";
+      ctx.fillStyle = isSelected ? CONFIG.COLORS.text : CONFIG.COLORS.textMuted;
+      ctx.font = isSelected
+        ? "600 13px system-ui, -apple-system, sans-serif"
+        : "500 11px system-ui, -apple-system, sans-serif";
+      ctx.fillText(`${node.altitude} m`, node.x, y + 36);
+    }
+  }
+
+  _drawGameplayHint(ctx, w, h, state) {
+    const activeCount = state.nodes.filter((n) => n.activated).length;
+    const total = state.nodes.length;
 
     ctx.save();
-    ctx.translate(cx, cy);
-
-    ctx.beginPath();
-    ctx.arc(0, 0, 92 * pulse, 0, Math.PI * 2);
-    ctx.strokeStyle = CONFIG.COLORS.accentSoft;
-    ctx.lineWidth = 2;
-    ctx.stroke();
-
-    ctx.beginPath();
-    const startAngle = time * 0.85;
-    ctx.arc(0, 0, 66, startAngle, startAngle + Math.PI * 1.2);
-    ctx.strokeStyle = CONFIG.COLORS.accent;
-    ctx.lineWidth = 2.5;
-    ctx.lineCap = "round";
-    ctx.stroke();
-
-    ctx.beginPath();
-    ctx.moveTo(-124, 0);
-    ctx.lineTo(-76, 0);
-    ctx.moveTo(76, 0);
-    ctx.lineTo(124, 0);
-    ctx.moveTo(0, -16);
-    ctx.lineTo(0, 16);
-    ctx.strokeStyle = "rgba(238, 248, 255, 0.82)";
-    ctx.lineWidth = 1.5;
-    ctx.stroke();
-
-    ctx.fillStyle = CONFIG.COLORS.text;
-    ctx.font = "600 19px system-ui, -apple-system, sans-serif";
     ctx.textAlign = "center";
-    ctx.fillText(
-      `LEVEL ${level.id} — ${level.name.toUpperCase()}`,
-      0,
-      134
-    );
-
-    ctx.fillStyle = CONFIG.COLORS.gold;
+    ctx.fillStyle = "rgba(238, 248, 255, 0.76)";
     ctx.font = "500 13px ui-monospace, SFMono-Regular, Menlo, monospace";
-    const simulatedAlt = (1200 + Math.sin(time * 0.65) * 42).toFixed(1);
-    ctx.fillText(`ALT ${simulatedAlt} m  •  TARGET ${level.depth}`, 0, 158);
-
+    ctx.fillText(
+      `NODES ACTIVE: ${activeCount}/${total}   •   WASD / ARROWS: Navigate   •   ENTER / CLICK: Activate`,
+      w * 0.5,
+      h - 24
+    );
     ctx.restore();
   }
 }

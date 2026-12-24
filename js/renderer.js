@@ -75,8 +75,9 @@ export class Renderer {
     // 5. Glowing bioluminescent & golden particles
     this._drawGlowingParticles(ctx, state, alpha, time);
 
-    // 6. Measurement node network, hypsometer machine & hints
+    // 6. Vertical elevation shafts, node network, hypsometer machine & hints
     if (state.screen === "playing") {
+      this._drawElevationShafts(ctx, w, h, state);
       this._drawNodeNetwork(ctx, state, time);
       this._drawHypsometerMachine(ctx, w, h, state, time);
       this._drawGameplayHint(ctx, w, h, state);
@@ -426,6 +427,79 @@ export class Renderer {
     ctx.restore();
   }
 
+  _drawElevationShafts(ctx, w, h, state) {
+    const topY = 148;
+    const bottomY = 440;
+    const activeCount = state.nodes.filter((n) => n.activated).length;
+    const progress = activeCount / state.nodes.length;
+
+    ctx.save();
+
+    // Vertical shaft columns behind each node group
+    for (const node of state.nodes) {
+      ctx.fillStyle = "rgba(10, 38, 56, 0.34)";
+      ctx.fillRect(node.x - 10, topY, 20, bottomY - topY);
+
+      ctx.strokeStyle = node.activated
+        ? "rgba(255, 217, 125, 0.42)"
+        : "rgba(120, 224, 232, 0.16)";
+      ctx.lineWidth = 1;
+      ctx.strokeRect(node.x - 10, topY, 20, bottomY - topY);
+
+      // Horizontal elevation tick marks along shaft
+      for (let i = 0; i <= 5; i++) {
+        const ty = bottomY - ((bottomY - topY) / 5) * i;
+        ctx.beginPath();
+        ctx.moveTo(node.x - 10, ty);
+        ctx.lineTo(node.x - 3, ty);
+        ctx.strokeStyle = "rgba(200, 238, 248, 0.25)";
+        ctx.stroke();
+      }
+    }
+
+    // Left-edge elevation ruler labels
+    ctx.fillStyle = "rgba(168, 210, 220, 0.65)";
+    ctx.font = "600 10px ui-monospace, SFMono-Regular, Menlo, monospace";
+    ctx.textAlign = "right";
+    [100, 200, 300, 400].forEach((alt) => {
+      const t = (alt - 100) / 320;
+      const y = bottomY - t * (bottomY - topY);
+      ctx.fillText(`${alt}m`, 270, y + 3);
+      ctx.beginPath();
+      ctx.moveTo(276, y);
+      ctx.lineTo(286, y);
+      ctx.strokeStyle = "rgba(120, 224, 232, 0.35)";
+      ctx.stroke();
+    });
+
+    // Top-center measurement progress bar
+    const barW = 280;
+    const barH = 8;
+    const barX = (w - barW) * 0.5;
+    const barY = 74;
+
+    ctx.fillStyle = "rgba(7, 22, 36, 0.72)";
+    ctx.beginPath();
+    ctx.roundRect(barX, barY, barW, barH, 999);
+    ctx.fill();
+
+    ctx.fillStyle = progress >= 1 ? "#ffd97d" : "#5ce1e6";
+    ctx.beginPath();
+    ctx.roundRect(barX, barY, Math.max(8, barW * progress), barH, 999);
+    ctx.fill();
+
+    ctx.fillStyle = CONFIG.COLORS.text;
+    ctx.font = "700 11px ui-monospace, SFMono-Regular, Menlo, monospace";
+    ctx.textAlign = "center";
+    ctx.fillText(
+      `ELEVATION SEQUENCE: ${activeCount}/${state.nodes.length} (${Math.round(progress * 100)}%)`,
+      w * 0.5,
+      barY - 8
+    );
+
+    ctx.restore();
+  }
+
   _drawNodeNetwork(ctx, state, time) {
     const nodes = state.nodes;
     const edges = state.edges;
@@ -474,6 +548,8 @@ export class Renderer {
       const isSelected = node.id === selectedId;
       const isHovered = node.id === hoveredId;
       const bob = Math.sin(time * 1.6 + node.id * 0.9) * 3;
+      const shakeX = node.errorTimer > 0 ? Math.sin(time * 55) * 4.5 : 0;
+      const nx = node.x + shakeX;
       const y = node.y + bob;
 
       // Soft outer aura for selected / active nodes
@@ -527,18 +603,24 @@ export class Renderer {
 
       // Node core circle
       ctx.beginPath();
-      ctx.arc(node.x, y, 16, 0, Math.PI * 2);
-      ctx.fillStyle = node.activated
-        ? "#ffd97d"
-        : isSelected
-          ? "#5ce1e6"
-          : "#0f3a52";
+      ctx.arc(nx, y, 16, 0, Math.PI * 2);
+      ctx.fillStyle =
+        node.errorTimer > 0
+          ? "#ff6b6b"
+          : node.activated
+            ? "#ffd97d"
+            : isSelected
+              ? "#5ce1e6"
+              : "#0f3a52";
       ctx.fill();
-      ctx.strokeStyle = node.activated
-        ? "#fff4cf"
-        : isSelected
-          ? "#e8fbff"
-          : "rgba(120, 224, 232, 0.65)";
+      ctx.strokeStyle =
+        node.errorTimer > 0
+          ? "#ffe0e0"
+          : node.activated
+            ? "#fff4cf"
+            : isSelected
+              ? "#e8fbff"
+              : "rgba(120, 224, 232, 0.65)";
       ctx.lineWidth = 2;
       ctx.stroke();
 
@@ -547,14 +629,14 @@ export class Renderer {
       ctx.font = "700 12px ui-monospace, SFMono-Regular, Menlo, monospace";
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
-      ctx.fillText(node.code, node.x, y + 0.5);
+      ctx.fillText(node.code, nx, y + 0.5);
 
       ctx.textBaseline = "alphabetic";
       ctx.fillStyle = isSelected ? CONFIG.COLORS.text : CONFIG.COLORS.textMuted;
       ctx.font = isSelected
         ? "600 13px system-ui, -apple-system, sans-serif"
         : "500 11px system-ui, -apple-system, sans-serif";
-      ctx.fillText(`${node.altitude} m`, node.x, y + 36);
+      ctx.fillText(`#${node.order} • ${node.altitude} m`, nx, y + 36);
     }
   }
 

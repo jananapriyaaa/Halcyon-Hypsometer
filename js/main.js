@@ -38,12 +38,12 @@ function createInitialState() {
   }));
 
   const nodes = [
-    { id: 1, code: "A1", x: 300, y: 310, altitude: 120, activated: false },
-    { id: 2, code: "B2", x: 490, y: 225, altitude: 240, activated: false },
-    { id: 3, code: "C3", x: 520, y: 400, altitude: 185, activated: false },
-    { id: 4, code: "D4", x: 750, y: 215, altitude: 310, activated: false },
-    { id: 5, code: "E5", x: 780, y: 395, altitude: 275, activated: false },
-    { id: 6, code: "F6", x: 980, y: 305, altitude: 400, activated: false },
+    { id: 1, code: "A1", x: 300, y: 395, altitude: 120, order: 1, activated: false, errorTimer: 0 },
+    { id: 3, code: "C3", x: 520, y: 350, altitude: 185, order: 2, activated: false, errorTimer: 0 },
+    { id: 2, code: "B2", x: 490, y: 245, altitude: 240, order: 3, activated: false, errorTimer: 0 },
+    { id: 5, code: "E5", x: 780, y: 345, altitude: 275, order: 4, activated: false, errorTimer: 0 },
+    { id: 4, code: "D4", x: 750, y: 230, altitude: 310, order: 5, activated: false, errorTimer: 0 },
+    { id: 6, code: "F6", x: 980, y: 195, altitude: 400, order: 6, activated: false, errorTimer: 0 },
   ];
 
   const edges = [
@@ -113,6 +113,11 @@ function updateState(state, dt) {
     if (r.alpha <= 0) {
       state.ripples.splice(i, 1);
     }
+  }
+
+  // Update node error shake timers
+  for (const node of state.nodes) {
+    if (node.errorTimer > 0) node.errorTimer = Math.max(0, node.errorTimer - dt);
   }
 
   // Update barometric tubes (boiling -> rising pressure -> ready)
@@ -340,10 +345,40 @@ function bootstrap() {
   const activateNode = (nodeId) => {
     const node = state.nodes.find((n) => n.id === nodeId);
     if (!node) return;
-    node.activated = !node.activated;
-    state.machineActive = state.nodes.some((n) => n.activated);
+
+    if (node.activated) {
+      state.tubeNotice = `${node.code} (${node.altitude} m) already recorded.`;
+      state.tubeNoticeTimer = 1.8;
+      audio.playHover();
+      return;
+    }
+
+    // Find next required node in ascending elevation sequence
+    const nextRequired = state.nodes
+      .filter((n) => !n.activated)
+      .sort((a, b) => a.order - b.order)[0];
+
+    if (nextRequired && node.id !== nextRequired.id) {
+      node.errorTimer = 0.55;
+      state.tubeNotice = `Wrong sequence: Measure ${nextRequired.code} (${nextRequired.altitude} m) next.`;
+      state.tubeNoticeTimer = 2.6;
+      spawnRipple(node, "#ff6b6b");
+      audio.playClick();
+      return;
+    }
+
+    node.activated = true;
+    state.machineActive = true;
+    const completedCount = state.nodes.filter((n) => n.activated).length;
+    if (completedCount === state.nodes.length) {
+      state.tubeNotice = "Elevation sequence complete! Now calibrate NODE L & NODE R.";
+      state.tubeNoticeTimer = 3.4;
+    } else {
+      state.tubeNotice = `Recorded ${node.code} at ${node.altitude} m (${completedCount}/${state.nodes.length}).`;
+      state.tubeNoticeTimer = 2.2;
+    }
     audio.playConfirm();
-    spawnRipple(node, node.activated ? "#ffd97d" : "#5ce1e6");
+    spawnRipple(node, "#ffd97d");
   };
 
   const navigateConnected = (dx, dy) => {

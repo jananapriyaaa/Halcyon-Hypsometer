@@ -75,11 +75,12 @@ export class Renderer {
     // 5. Glowing bioluminescent & golden particles
     this._drawGlowingParticles(ctx, state, alpha, time);
 
-    // 6. Vertical elevation shafts, node network, hypsometer machine & hints
+    // 6. Vertical elevation shafts, node network, hypsometer machine & combo HUD
     if (state.screen === "playing") {
       this._drawElevationShafts(ctx, w, h, state);
       this._drawNodeNetwork(ctx, state, time);
       this._drawHypsometerMachine(ctx, w, h, state, time);
+      this._drawComboHUD(ctx, w, state);
       this._drawGameplayHint(ctx, w, h, state);
     }
   }
@@ -860,6 +861,61 @@ export class Renderer {
     ctx.font = "700 11px ui-monospace, SFMono-Regular, Menlo, monospace";
     ctx.textAlign = "center";
     ctx.fillText(`HYPSOMETER: ${status}`, cx, baseY + 8);
+
+    ctx.restore();
+  }
+
+  _drawComboHUD(ctx, w, state) {
+    ctx.save();
+
+    // Left: Score & Combo multiplier badge
+    ctx.textAlign = "left";
+    ctx.fillStyle = "rgba(7, 22, 36, 0.72)";
+    ctx.strokeStyle = state.multiplier > 1 ? "rgba(255, 217, 125, 0.6)" : "rgba(120, 224, 232, 0.25)";
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.roundRect(24, 60, 178, 44, 12);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = CONFIG.COLORS.textMuted;
+    ctx.font = "600 10px ui-monospace, SFMono-Regular, Menlo, monospace";
+    ctx.fillText("SCORE", 38, 76);
+    ctx.fillText("COMBO", 124, 76);
+
+    ctx.fillStyle = CONFIG.COLORS.text;
+    ctx.font = "700 16px ui-monospace, SFMono-Regular, Menlo, monospace";
+    ctx.fillText(`${state.score}`, 38, 95);
+
+    ctx.fillStyle = state.multiplier > 1 ? "#ffd97d" : "#5ce1e6";
+    ctx.fillText(`x${state.multiplier}`, 124, 95);
+
+    // Right: Countdown timer badge
+    const lowTime = state.timer <= 10;
+    ctx.fillStyle = "rgba(7, 22, 36, 0.72)";
+    ctx.strokeStyle = lowTime ? "rgba(255, 107, 107, 0.75)" : "rgba(120, 224, 232, 0.25)";
+    ctx.beginPath();
+    ctx.roundRect(w - 134, 60, 110, 44, 12);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.textAlign = "center";
+    ctx.fillStyle = CONFIG.COLORS.textMuted;
+    ctx.font = "600 10px ui-monospace, SFMono-Regular, Menlo, monospace";
+    ctx.fillText("TIME LEFT", w - 79, 76);
+
+    ctx.fillStyle = lowTime ? "#ff7d7d" : "#eef8ff";
+    ctx.font = "700 16px ui-monospace, SFMono-Regular, Menlo, monospace";
+    ctx.fillText(`${state.timer.toFixed(1)}s`, w - 79, 95);
+
+    // Animated floating combo popups
+    for (const p of state.comboPopups) {
+      ctx.globalAlpha = Math.max(0, p.alpha);
+      ctx.fillStyle = p.color;
+      ctx.font = "800 15px system-ui, -apple-system, sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText(p.text, p.x, p.y);
+    }
 
     ctx.restore();
   }

@@ -69,6 +69,11 @@ function createInitialState() {
     selectedNodeId: 1,
     hoveredNodeId: null,
     machineActive: false,
+    score: 0,
+    combo: 0,
+    multiplier: 1,
+    timer: 60,
+    comboPopups: [],
     tubes: {
       left: { label: "NODE L", boiling: false, pressure: 0, ready: false, errorTimer: 0 },
       right: { label: "NODE R", boiling: false, pressure: 0, ready: false, errorTimer: 0 },
@@ -113,6 +118,19 @@ function updateState(state, dt) {
     if (r.alpha <= 0) {
       state.ripples.splice(i, 1);
     }
+  }
+
+  // Update countdown timer during active gameplay
+  if (state.screen === "playing" && state.timer > 0) {
+    state.timer = Math.max(0, state.timer - dt);
+  }
+
+  // Update floating combo notifications
+  for (let i = state.comboPopups.length - 1; i >= 0; i--) {
+    const popup = state.comboPopups[i];
+    popup.y -= 36 * dt;
+    popup.alpha -= 0.72 * dt;
+    if (popup.alpha <= 0) state.comboPopups.splice(i, 1);
   }
 
   // Update node error shake timers
@@ -342,6 +360,31 @@ function bootstrap() {
     state.ripples.push({ x: node.x, y: node.y, radius: 18, alpha: 0.9, color });
   };
 
+  const spawnPopup = (x, y, text, color) => {
+    state.comboPopups.push({ x, y, text, color, alpha: 1 });
+  };
+
+  const registerCorrect = (x, y, basePoints, timeBonus) => {
+    state.combo += 1;
+    state.multiplier = Math.min(5, 1 + Math.floor((state.combo - 1) / 2));
+    const gained = basePoints * state.multiplier;
+    state.score += gained;
+    state.timer = Math.min(99, state.timer + timeBonus);
+    const label =
+      state.multiplier > 1
+        ? `x${state.multiplier} COMBO! +${gained}  +${timeBonus}s`
+        : `+${gained}  +${timeBonus}s`;
+    spawnPopup(x, y - 28, label, state.multiplier > 1 ? "#ffd97d" : "#5ce1e6");
+  };
+
+  const resetCombo = (x, y) => {
+    if (state.combo > 0) {
+      spawnPopup(x, y - 28, "COMBO RESET", "#ff6b6b");
+    }
+    state.combo = 0;
+    state.multiplier = 1;
+  };
+
   const activateNode = (nodeId) => {
     const node = state.nodes.find((n) => n.id === nodeId);
     if (!node) return;
@@ -360,6 +403,7 @@ function bootstrap() {
 
     if (nextRequired && node.id !== nextRequired.id) {
       node.errorTimer = 0.55;
+      resetCombo(node.x, node.y);
       state.tubeNotice = `Wrong sequence: Measure ${nextRequired.code} (${nextRequired.altitude} m) next.`;
       state.tubeNoticeTimer = 2.6;
       spawnRipple(node, "#ff6b6b");
@@ -371,9 +415,11 @@ function bootstrap() {
     state.machineActive = true;
     const completedCount = state.nodes.filter((n) => n.activated).length;
     if (completedCount === state.nodes.length) {
+      registerCorrect(node.x, node.y, 200, 8);
       state.tubeNotice = "Elevation sequence complete! Now calibrate NODE L & NODE R.";
       state.tubeNoticeTimer = 3.4;
     } else {
+      registerCorrect(node.x, node.y, 100, 4);
       state.tubeNotice = `Recorded ${node.code} at ${node.altitude} m (${completedCount}/${state.nodes.length}).`;
       state.tubeNoticeTimer = 2.2;
     }
@@ -447,6 +493,7 @@ function bootstrap() {
     // Enforce activation sequence: NODE L must reach READY before NODE R
     if (key === "right" && !state.tubes.left.ready) {
       tube.errorTimer = 0.65;
+      resetCombo(CONFIG.LOGICAL_WIDTH * 0.5 + 150, CONFIG.LOGICAL_HEIGHT - 160);
       state.tubeNotice = "Sequence blocked: Calibrate NODE L first.";
       state.tubeNoticeTimer = 2.6;
       audio.playClick();

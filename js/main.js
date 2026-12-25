@@ -206,6 +206,10 @@ function bootstrap() {
   const fpsReadout = document.getElementById("fps-readout");
   const levelBadge = document.getElementById("level-badge");
   const levelTitle = document.getElementById("level-title");
+  const hudNodes = document.getElementById("hud-nodes");
+  const hudStatus = document.getElementById("hud-status");
+  const hudCombo = document.getElementById("hud-combo");
+  const hudRestartBtn = document.getElementById("hud-restart-btn");
 
   const screens = {
     menu: document.getElementById("screen-menu"),
@@ -461,6 +465,20 @@ function bootstrap() {
     render: (alpha) => renderer.render(state, alpha),
     onStats: ({ fps, paused }) => {
       fpsReadout.textContent = paused ? "PAUSED" : `FPS: ${fps}`;
+      if (state.screen === "playing") {
+        const remaining = state.nodes.filter((n) => !n.activated).length;
+        hudNodes.textContent = remaining === 0 ? "Nodes: Done" : `Nodes: ${remaining} left`;
+        hudCombo.textContent = `x${state.multiplier}`;
+        const status =
+          state.tubes.left.ready && state.tubes.right.ready
+            ? "CALIBRATED"
+            : state.tubes.left.boiling || state.tubes.right.boiling
+              ? "BOILING"
+              : state.machineActive
+                ? "ACTIVE"
+                : "STANDBY";
+        hudStatus.textContent = status;
+      }
     },
   });
 
@@ -575,6 +593,11 @@ function bootstrap() {
 
   hudSoundBtn.addEventListener("click", () => {
     syncSoundUI(audio.toggle());
+  });
+
+  hudRestartBtn.addEventListener("click", () => {
+    audio.playConfirm();
+    resetMission();
   });
 
   howtoPlayBtn.addEventListener("click", () => {

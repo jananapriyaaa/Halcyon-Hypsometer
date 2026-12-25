@@ -170,6 +170,7 @@ function updateState(state, dt) {
     const tube = state.tubes[key];
     if (tube.errorTimer > 0) tube.errorTimer = Math.max(0, tube.errorTimer - dt);
     if (tube.boiling && !tube.ready) {
+      if (Math.random() < dt * 4.5) audio.playBubble();
       tube.pressure = Math.min(1, tube.pressure + 0.34 * dt);
       if (tube.pressure >= 1) {
         tube.ready = true;
@@ -663,6 +664,7 @@ function bootstrap() {
         ? `x${state.multiplier} COMBO! +${gained}  +${timeBonus}s`
         : `+${gained}  +${timeBonus}s`;
     spawnPopup(x, y - 28, label, state.multiplier > 1 ? "#ffd97d" : "#5ce1e6");
+    if (state.multiplier > 1) audio.playCombo(state.multiplier);
   };
 
   const resetCombo = (x, y) => {

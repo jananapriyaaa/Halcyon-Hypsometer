@@ -125,6 +125,21 @@
           </div>
         </div>
       </div>
+
+      <!-- Level Complete Overlay -->
+      <div id="win-overlay" class="overlay hidden" role="dialog" aria-modal="true" aria-label="Level Complete">
+        <div class="overlay-card">
+          <p class="eyebrow">CALIBRATION COMPLETE</p>
+          <h2 id="win-title">Level Complete!</h2>
+          <div id="win-stars" class="stars-display" aria-label="Performance rating" style="font-size:1.9rem;letter-spacing:0.25rem;color:#ffd97d;margin:0.4rem 0 0.6rem;">★★★</div>
+          <p id="win-summary">Score: 0 • Time Left: 0.0s</p>
+          <div class="overlay-actions">
+            <button id="next-level-btn" class="hud-btn primary" type="button">Next Level →</button>
+            <button id="win-retry-btn" class="hud-btn" type="button">Replay</button>
+            <button id="win-menu-btn" class="hud-btn" type="button">Menu</button>
+          </div>
+        </div>
+      </div>
     </div>
 
     <div class="rotate-prompt" role="status" aria-live="polite">

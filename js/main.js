@@ -179,6 +179,16 @@ function updateState(state, dt) {
             ? "NODE L calibrated! Now activate NODE R."
             : "Both barometric tubes calibrated — target state reached!";
         state.tubeNoticeTimer = 3.2;
+
+        // Check full level completion (all nodes recorded + both tubes calibrated)
+        if (
+          state.tubes.left.ready &&
+          state.tubes.right.ready &&
+          state.nodes.every((n) => n.activated) &&
+          state.onLevelComplete
+        ) {
+          state.onLevelComplete();
+        }
       }
     }
   }
@@ -208,6 +218,13 @@ function bootstrap() {
   const loseSummary = document.getElementById("lose-summary");
   const retryBtn = document.getElementById("retry-btn");
   const loseMenuBtn = document.getElementById("lose-menu-btn");
+  const winOverlay = document.getElementById("win-overlay");
+  const winTitle = document.getElementById("win-title");
+  const winStars = document.getElementById("win-stars");
+  const winSummary = document.getElementById("win-summary");
+  const nextLevelBtn = document.getElementById("next-level-btn");
+  const winRetryBtn = document.getElementById("win-retry-btn");
+  const winMenuBtn = document.getElementById("win-menu-btn");
   const pauseBtn = document.getElementById("pause-btn");
   const resumeBtn = document.getElementById("resume-btn");
   const pauseMenuBtn = document.getElementById("pause-menu-btn");
@@ -227,11 +244,47 @@ function bootstrap() {
   const renderer = new Renderer(canvas, shell);
   const audio = new AudioManager();
 
+  const STORAGE_KEY = "halcyon_hypsometer_progress";
+  const loadProgress = () => {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (raw) return JSON.parse(raw);
+    } catch {}
+    return { unlockedLevel: 1, stars: {} };
+  };
+  const saveProgress = (prog) => {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(prog));
+    } catch {}
+  };
+  const progress = loadProgress();
+
   state.onTimeExpired = () => {
     const activeNodes = state.nodes.filter((n) => n.activated).length;
     loseSummary.textContent = `Score: ${state.score}  •  Nodes: ${activeNodes}/${state.nodes.length}`;
     loseOverlay.classList.remove("hidden");
     audio.playClick();
+  };
+
+  state.onLevelComplete = () => {
+    if (state.gameOver) return;
+    state.gameOver = true;
+    const timeRatio = state.timer / Math.max(1, state.maxTimer);
+    const earnedStars = timeRatio >= 0.45 ? 3 : timeRatio >= 0.2 ? 2 : 1;
+    const lvlId = state.selectedLevel.id;
+    const prevBest = progress.stars[lvlId] || 0;
+    if (earnedStars > prevBest) progress.stars[lvlId] = earnedStars;
+    if (lvlId < 5 && progress.unlockedLevel < lvlId + 1) {
+      progress.unlockedLevel = lvlId + 1;
+    }
+    saveProgress(progress);
+
+    winTitle.textContent = `Level ${lvlId} Complete!`;
+    winStars.textContent = "★".repeat(earnedStars) + "☆".repeat(3 - earnedStars);
+    winSummary.textContent = `Score: ${state.score}  •  Time Left: ${state.timer.toFixed(1)}s`;
+    nextLevelBtn.style.display = lvlId < 5 ? "" : "none";
+    winOverlay.classList.remove("hidden");
+    audio.playConfirm();
   };
 
   const applyLevelLayout = (level) => {
@@ -365,7 +418,32 @@ function bootstrap() {
     state.tubes.left = { label: "NODE L", boiling: false, pressure: 0, ready: false, errorTimer: 0 };
     state.tubes.right = { label: "NODE R", boiling: false, pressure: 0, ready: false, errorTimer: 0 };
     loseOverlay.classList.add("hidden");
+    winOverlay.classList.add("hidden");
   };
+
+  nextLevelBtn.addEventListener("click", () => {
+    const nextLvl = CONFIG.LEVELS.find((l) => l.id === state.selectedLevel.id + 1);
+    if (nextLvl) {
+      state.selectedLevel = nextLvl;
+      levelBadge.textContent = `LVL ${nextLvl.id}`;
+      levelTitle.textContent = nextLvl.name;
+    }
+    audio.playConfirm();
+    resetMission();
+    renderLevelCards();
+  });
+
+  winRetryBtn.addEventListener("click", () => {
+    audio.playConfirm();
+    resetMission();
+  });
+
+  winMenuBtn.addEventListener("click", () => {
+    audio.playClick();
+    resetMission();
+    renderLevelCards();
+    showScreen("menu");
+  });
 
   retryBtn.addEventListener("click", () => {
     audio.playConfirm();
@@ -432,27 +510,31 @@ function bootstrap() {
 
   const renderLevelCards = () => {
     levelsGrid.innerHTML = "";
-    CONFIG.LEVELS.forEach((level) => {
+    CONFIG.LEVELS.slice(0, 5).forEach((level) => {
+      const isUnlocked = level.id <= progress.unlockedLevel;
+      const bestStars = progress.stars[level.id] || 0;
+      const starText = bestStars > 0 ? "★".repeat(bestStars) + "☆".repeat(3 - bestStars) : "☆☆☆";
+
       const card = document.createElement("button");
       card.type = "button";
       card.className = "level-card";
       if (level.id === state.selectedLevel.id) card.classList.add("selected");
-      card.disabled = !level.unlocked;
+      card.disabled = !isUnlocked;
 
       card.innerHTML = `
         <div class="level-top">
-          <span class="level-num">${level.unlocked ? `LEVEL ${level.id}` : "LOCKED"}</span>
+          <span class="level-num">${isUnlocked ? `LEVEL ${level.id}` : "LOCKED"}</span>
           <span class="level-diff">${level.difficulty}</span>
         </div>
         <div class="level-name">${level.name}</div>
-        <div class="level-depth">Target ${level.depth}</div>
+        <div class="level-depth">${isUnlocked ? starText : `Target ${level.depth}`}</div>
       `;
 
       card.addEventListener("mouseenter", () => {
-        if (level.unlocked) audio.playHover();
+        if (isUnlocked) audio.playHover();
       });
       card.addEventListener("click", () => {
-        if (!level.unlocked) return;
+        if (!isUnlocked) return;
         audio.playConfirm();
         state.selectedLevel = level;
         resetMission();

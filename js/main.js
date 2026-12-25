@@ -171,7 +171,11 @@ function updateState(state, dt) {
     const tube = state.tubes[key];
     if (tube.errorTimer > 0) tube.errorTimer = Math.max(0, tube.errorTimer - dt);
     if (tube.boiling && !tube.ready) {
-      if (Math.random() < dt * 4.5) audio.playBubble();
+      if (Math.random() < dt * 4.5 && state.audio && state.audio.playBubble) {
+        try {
+          state.audio.playBubble();
+        } catch {}
+      }
       tube.pressure = Math.min(1, tube.pressure + 0.34 * dt);
       if (tube.pressure >= 1) {
         tube.ready = true;
@@ -249,6 +253,7 @@ function bootstrap() {
   const state = createInitialState();
   const renderer = new Renderer(canvas, shell);
   const audio = new AudioManager();
+  state.audio = audio;
 
   const STORAGE_KEY = "halcyon_hypsometer_progress";
   const loadProgress = () => {

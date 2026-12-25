@@ -71,6 +71,7 @@ function createInitialState() {
     machineActive: false,
     score: 0,
     combo: 0,
+    bestCombo: 0,
     multiplier: 1,
     maxTimer: 60,
     timer: 60,
@@ -266,9 +267,9 @@ function bootstrap() {
 
   state.onTimeExpired = () => {
     const activeNodes = state.nodes.filter((n) => n.activated).length;
-    loseSummary.textContent = `Score: ${state.score}  •  Nodes: ${activeNodes}/${state.nodes.length}`;
+    loseSummary.textContent = `Measured: ${activeNodes}/${state.nodes.length}  •  Score: ${state.score}  •  Best Combo: ${state.bestCombo}`;
     loseOverlay.classList.remove("hidden");
-    audio.playClick();
+    audio.playWarning();
   };
 
   state.onLevelComplete = () => {
@@ -284,9 +285,10 @@ function bootstrap() {
     }
     saveProgress(progress);
 
+    const activeNodes = state.nodes.filter((n) => n.activated).length;
     winTitle.textContent = `Level ${lvlId} Complete!`;
     winStars.textContent = "★".repeat(earnedStars) + "☆".repeat(3 - earnedStars);
-    winSummary.textContent = `Score: ${state.score}  •  Time Left: ${state.timer.toFixed(1)}s`;
+    winSummary.textContent = `Measured: ${activeNodes}/${state.nodes.length}  •  Score: ${state.score}  •  Best Combo: ${state.bestCombo}  •  Time Left: ${state.timer.toFixed(1)}s`;
     nextLevelBtn.style.display = lvlId < 5 ? "" : "none";
     winOverlay.classList.remove("hidden");
     audio.playConfirm();
@@ -412,6 +414,7 @@ function bootstrap() {
     applyLevelLayout(state.selectedLevel);
     state.score = 0;
     state.combo = 0;
+    state.bestCombo = 0;
     state.multiplier = 1;
     state.gameOver = false;
     state.machineActive = false;
@@ -655,6 +658,7 @@ function bootstrap() {
 
   const registerCorrect = (x, y, basePoints, timeBonus) => {
     state.combo += 1;
+    if (state.combo > state.bestCombo) state.bestCombo = state.combo;
     state.multiplier = Math.min(5, 1 + Math.floor((state.combo - 1) / 2));
     const gained = basePoints * state.multiplier;
     state.score += gained;

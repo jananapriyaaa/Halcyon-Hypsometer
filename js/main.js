@@ -644,7 +644,7 @@ function bootstrap() {
   };
 
   const findNodeAt = (x, y) => {
-    const hitRadius = 30;
+    const hitRadius = 36;
     return state.nodes.find((node) => Math.hypot(node.x - x, node.y - y) <= hitRadius) || null;
   };
 
@@ -679,7 +679,20 @@ function bootstrap() {
     state.multiplier = 1;
   };
 
+  const checkLevelComplete = () => {
+    if (state.gameOver) return;
+    if (
+      state.tubes.left.ready &&
+      state.tubes.right.ready &&
+      state.nodes.every((n) => n.activated) &&
+      state.onLevelComplete
+    ) {
+      state.onLevelComplete();
+    }
+  };
+
   const activateNode = (nodeId) => {
+    if (state.gameOver) return;
     const node = state.nodes.find((n) => n.id === nodeId);
     if (!node) return;
 
@@ -710,7 +723,11 @@ function bootstrap() {
     const completedCount = state.nodes.filter((n) => n.activated).length;
     if (completedCount === state.nodes.length) {
       registerCorrect(node.x, node.y, 200, 8);
-      state.tubeNotice = "Elevation sequence complete! Now calibrate NODE L & NODE R.";
+      if (state.tubes.left.ready && state.tubes.right.ready) {
+        state.tubeNotice = "All measurements & calibration complete!";
+      } else {
+        state.tubeNotice = "Elevation sequence complete! Now click NODE L & NODE R to calibrate.";
+      }
       state.tubeNoticeTimer = 3.4;
     } else {
       registerCorrect(node.x, node.y, 100, 4);
@@ -719,6 +736,7 @@ function bootstrap() {
     }
     audio.playConfirm();
     spawnRipple(node, "#ffd97d");
+    checkLevelComplete();
   };
 
   const pointToSegmentDist = (px, py, x1, y1, x2, y2) => {
@@ -887,13 +905,8 @@ function bootstrap() {
     const target = findNodeAt(x, y);
     if (!target) return;
 
-    if (state.selectedNodeId === target.id) {
-      activateNode(target.id);
-    } else {
-      state.selectedNodeId = target.id;
-      audio.playClick();
-      spawnRipple(target, "rgba(92, 225, 230, 0.85)");
-    }
+    state.selectedNodeId = target.id;
+    activateNode(target.id);
   });
 
   window.addEventListener("keydown", (event) => {

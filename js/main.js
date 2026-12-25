@@ -272,6 +272,30 @@ function bootstrap() {
       state.obstacles.eddy = { x: 640, y: 295, radius: 44, baseX: 640, baseY: 295, range: 130, speed: 0.85 };
       state.maxTimer = 40;
       state.timer = 40;
+    } else if (level.id === 4) {
+      // Level 4: The Eddying Abyss — 5 connected nodes, rotating & stronger currents, changing water levels
+      state.nodes = [
+        { id: 1, code: "A1", x: 280, y: 390, altitude: 180, order: 1, activated: false, errorTimer: 0 },
+        { id: 2, code: "B2", x: 460, y: 245, altitude: 310, order: 2, activated: false, errorTimer: 0 },
+        { id: 3, code: "C3", x: 640, y: 365, altitude: 420, order: 3, activated: false, errorTimer: 0 },
+        { id: 4, code: "D4", x: 820, y: 225, altitude: 560, order: 4, activated: false, errorTimer: 0 },
+        { id: 5, code: "E5", x: 990, y: 315, altitude: 720, order: 5, activated: false, errorTimer: 0 },
+      ];
+      state.edges = [
+        [1, 2],
+        [2, 3],
+        [3, 4],
+        [4, 5],
+        [1, 3], // Blocked by crystal barrier
+        [2, 4],
+      ];
+      state.obstacles.crystalEdges = [[1, 3]];
+      state.obstacles.unstableNodeId = 3;
+      state.obstacles.eddy = { x: 640, y: 295, radius: 50, baseX: 640, baseY: 295, range: 185, speed: 1.15 };
+      state.obstacles.rotating = { cx: 640, cy: 295, length: 115, angle: 0, speed: 0.9 };
+      state.obstacles.waterHazard = { level: 375, baseLine: 372, amplitude: 68, speed: 0.65 };
+      state.maxTimer = 42;
+      state.timer = 42;
     } else {
       state.nodes = [
         { id: 1, code: "A1", x: 300, y: 395, altitude: 120, order: 1, activated: false, errorTimer: 0 },

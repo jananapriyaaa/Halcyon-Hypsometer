@@ -17,7 +17,7 @@ export const CONFIG = Object.freeze({
     { id: 2, name: "Moon-Tide Passage", difficulty: "Easy", depth: "280 m", unlocked: true },
     { id: 3, name: "Crystal Depths", difficulty: "Normal", depth: "460 m", unlocked: true },
     { id: 4, name: "The Eddying Abyss", difficulty: "Hard", depth: "720 m", unlocked: true },
-    { id: 5, name: "Tempest Crest", difficulty: "Hard", depth: "1,050 m", unlocked: true },
+    { id: 5, name: "Halcyon Final Descent", difficulty: "Master", depth: "1,050 m", unlocked: true },
     { id: 6, name: "Halcyon Zenith", difficulty: "Master", depth: "1,600 m", unlocked: false },
   ]),
 

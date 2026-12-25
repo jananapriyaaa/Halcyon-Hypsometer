@@ -296,6 +296,34 @@ function bootstrap() {
       state.obstacles.waterHazard = { level: 375, baseLine: 372, amplitude: 68, speed: 0.65 };
       state.maxTimer = 42;
       state.timer = 42;
+    } else if (level.id === 5) {
+      // Level 5: Halcyon Final Descent — 6 connected nodes, all obstacles combined, faster tides
+      state.nodes = [
+        { id: 1, code: "A1", x: 280, y: 395, altitude: 220, order: 1, activated: false, errorTimer: 0 },
+        { id: 3, code: "C3", x: 470, y: 350, altitude: 390, order: 2, activated: false, errorTimer: 0 },
+        { id: 2, code: "B2", x: 500, y: 230, altitude: 520, order: 3, activated: false, errorTimer: 0 },
+        { id: 5, code: "E5", x: 740, y: 360, altitude: 690, order: 4, activated: false, errorTimer: 0 },
+        { id: 4, code: "D4", x: 790, y: 220, altitude: 860, order: 5, activated: false, errorTimer: 0 },
+        { id: 6, code: "F6", x: 990, y: 290, altitude: 1050, order: 6, activated: false, errorTimer: 0 },
+      ];
+      state.edges = [
+        [1, 3],
+        [3, 2],
+        [2, 5],
+        [5, 4],
+        [4, 6],
+        [1, 2], // Blocked by crystal barrier
+        [3, 5],
+        [5, 6],
+        [4, 6], // Final calibration route
+      ];
+      state.obstacles.crystalEdges = [[1, 2], [3, 5]];
+      state.obstacles.unstableNodeId = 5;
+      state.obstacles.eddy = { x: 640, y: 295, radius: 54, baseX: 640, baseY: 295, range: 210, speed: 1.35 };
+      state.obstacles.rotating = { cx: 640, cy: 295, length: 128, angle: 0, speed: 1.15 };
+      state.obstacles.waterHazard = { level: 375, baseLine: 368, amplitude: 74, speed: 0.85 };
+      state.maxTimer = 48;
+      state.timer = 48;
     } else {
       state.nodes = [
         { id: 1, code: "A1", x: 300, y: 395, altitude: 120, order: 1, activated: false, errorTimer: 0 },

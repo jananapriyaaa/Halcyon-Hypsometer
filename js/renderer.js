@@ -60,8 +60,11 @@ export class Renderer {
     this._drawStars(ctx, state, time);
     this._drawGrid(ctx, w, h);
 
-    // 2. Distant coastal headlands & sea stacks
+    // 2. Distant coastal headlands & sea stacks (with cavern framing on Level 5)
     this._drawCoastalScenery(ctx, w, h, time);
+    if (state.screen === "playing" && state.selectedLevel && state.selectedLevel.id === 5) {
+      this._drawCavernArch(ctx, w, h);
+    }
 
     // 3. Animated tidepool water, reflections & caustic shimmer
     this._drawHorizonGlow(ctx, w, h, time);
@@ -191,6 +194,47 @@ export class Renderer {
     ctx.beginPath();
     ctx.arc(beaconX, beaconY, 26, 0, Math.PI * 2);
     ctx.fill();
+  }
+
+  _drawCavernArch(ctx, w, h) {
+    ctx.save();
+    ctx.fillStyle = "rgba(4, 14, 24, 0.72)";
+
+    // Upper left cavern overhang & stalactites
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.lineTo(w * 0.28, 0);
+    ctx.lineTo(w * 0.22, 46);
+    ctx.lineTo(w * 0.16, 28);
+    ctx.lineTo(w * 0.11, 78);
+    ctx.lineTo(w * 0.06, 48);
+    ctx.lineTo(0, 128);
+    ctx.closePath();
+    ctx.fill();
+
+    // Upper right cavern overhang & stalactites
+    ctx.beginPath();
+    ctx.moveTo(w, 0);
+    ctx.lineTo(w * 0.72, 0);
+    ctx.lineTo(w * 0.78, 52);
+    ctx.lineTo(w * 0.84, 30);
+    ctx.lineTo(w * 0.89, 86);
+    ctx.lineTo(w * 0.94, 52);
+    ctx.lineTo(w, 136);
+    ctx.closePath();
+    ctx.fill();
+
+    // Subtle turquoise mineral rim along cavern edges
+    ctx.strokeStyle = "rgba(92, 225, 230, 0.24)";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(w * 0.22, 46);
+    ctx.lineTo(w * 0.11, 78);
+    ctx.moveTo(w * 0.78, 52);
+    ctx.lineTo(w * 0.89, 86);
+    ctx.stroke();
+
+    ctx.restore();
   }
 
   _drawHorizonGlow(ctx, w, h, time) {

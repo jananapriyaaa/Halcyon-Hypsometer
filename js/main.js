@@ -249,8 +249,29 @@ function bootstrap() {
       ];
       state.obstacles.crystalEdges = [[1, 3]];
       state.obstacles.eddy = { x: 640, y: 300, radius: 46, baseX: 640, baseY: 300, range: 165, speed: 0.95 };
+      state.obstacles.unstableNodeId = -1;
       state.maxTimer = 45;
       state.timer = 45;
+    } else if (level.id === 3) {
+      // Level 3: Crystal Depths — 4 connected nodes, crystal barriers, unstable platform
+      state.nodes = [
+        { id: 1, code: "A1", x: 300, y: 390, altitude: 160, order: 1, activated: false, errorTimer: 0 },
+        { id: 2, code: "B2", x: 520, y: 245, altitude: 260, order: 2, activated: false, errorTimer: 0 },
+        { id: 3, code: "C3", x: 760, y: 365, altitude: 340, order: 3, activated: false, errorTimer: 0 },
+        { id: 4, code: "D4", x: 960, y: 215, altitude: 460, order: 4, activated: false, errorTimer: 0 },
+      ];
+      state.edges = [
+        [1, 2],
+        [2, 3],
+        [3, 4],
+        [1, 3], // Blocked by crystal barrier
+        [2, 4], // Blocked by crystal barrier
+      ];
+      state.obstacles.crystalEdges = [[1, 3], [2, 4]];
+      state.obstacles.unstableNodeId = 3;
+      state.obstacles.eddy = { x: 640, y: 295, radius: 44, baseX: 640, baseY: 295, range: 130, speed: 0.85 };
+      state.maxTimer = 40;
+      state.timer = 40;
     } else {
       state.nodes = [
         { id: 1, code: "A1", x: 300, y: 395, altitude: 120, order: 1, activated: false, errorTimer: 0 },

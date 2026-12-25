@@ -15,7 +15,7 @@ export const CONFIG = Object.freeze({
   LEVELS: Object.freeze([
     { id: 1, name: "Sheltered Cove", difficulty: "Beginner", depth: "120 m", unlocked: true },
     { id: 2, name: "Moon-Tide Passage", difficulty: "Easy", depth: "280 m", unlocked: true },
-    { id: 3, name: "Tradewind Ridge", difficulty: "Normal", depth: "460 m", unlocked: true },
+    { id: 3, name: "Crystal Depths", difficulty: "Normal", depth: "460 m", unlocked: true },
     { id: 4, name: "Thermal Current", difficulty: "Normal", depth: "720 m", unlocked: true },
     { id: 5, name: "Tempest Crest", difficulty: "Hard", depth: "1,050 m", unlocked: true },
     { id: 6, name: "Halcyon Zenith", difficulty: "Master", depth: "1,600 m", unlocked: false },

@@ -234,22 +234,61 @@ function bootstrap() {
     audio.playClick();
   };
 
+  const applyLevelLayout = (level) => {
+    if (level.id === 2) {
+      // Level 2: Moon-Tide Passage — 3 measurement nodes, moving moon-tide eddies, blocked route
+      state.nodes = [
+        { id: 1, code: "A1", x: 340, y: 380, altitude: 140, order: 1, activated: false, errorTimer: 0 },
+        { id: 2, code: "B2", x: 640, y: 240, altitude: 220, order: 2, activated: false, errorTimer: 0 },
+        { id: 3, code: "C3", x: 940, y: 340, altitude: 310, order: 3, activated: false, errorTimer: 0 },
+      ];
+      state.edges = [
+        [1, 2],
+        [2, 3],
+        [1, 3], // Direct route blocked by crystal barrier
+      ];
+      state.obstacles.crystalEdges = [[1, 3]];
+      state.obstacles.eddy = { x: 640, y: 300, radius: 46, baseX: 640, baseY: 300, range: 165, speed: 0.95 };
+      state.maxTimer = 45;
+      state.timer = 45;
+    } else {
+      state.nodes = [
+        { id: 1, code: "A1", x: 300, y: 395, altitude: 120, order: 1, activated: false, errorTimer: 0 },
+        { id: 3, code: "C3", x: 520, y: 350, altitude: 185, order: 2, activated: false, errorTimer: 0 },
+        { id: 2, code: "B2", x: 490, y: 245, altitude: 240, order: 3, activated: false, errorTimer: 0 },
+        { id: 5, code: "E5", x: 780, y: 345, altitude: 275, order: 4, activated: false, errorTimer: 0 },
+        { id: 4, code: "D4", x: 750, y: 230, altitude: 310, order: 5, activated: false, errorTimer: 0 },
+        { id: 6, code: "F6", x: 980, y: 195, altitude: 400, order: 6, activated: false, errorTimer: 0 },
+      ];
+      state.edges = [
+        [1, 2],
+        [1, 3],
+        [2, 3],
+        [2, 4],
+        [3, 5],
+        [4, 5],
+        [4, 6],
+        [5, 6],
+      ];
+      state.obstacles.crystalEdges = [[2, 3]];
+      state.obstacles.eddy = { x: 640, y: 295, radius: 42, baseX: 640, baseY: 295, range: 110, speed: 0.7 };
+      state.maxTimer = 60;
+      state.timer = 60;
+    }
+  };
+
   const resetMission = () => {
+    applyLevelLayout(state.selectedLevel);
     state.score = 0;
     state.combo = 0;
     state.multiplier = 1;
-    state.timer = state.maxTimer;
     state.gameOver = false;
     state.machineActive = false;
-    state.selectedNodeId = 1;
+    state.selectedNodeId = state.nodes[0].id;
     state.comboPopups = [];
     state.ripples = [];
     state.tubeNotice = "";
     state.tubeNoticeTimer = 0;
-    state.nodes.forEach((n) => {
-      n.activated = false;
-      n.errorTimer = 0;
-    });
     state.tubes.left = { label: "NODE L", boiling: false, pressure: 0, ready: false, errorTimer: 0 };
     state.tubes.right = { label: "NODE R", boiling: false, pressure: 0, ready: false, errorTimer: 0 };
     loseOverlay.classList.add("hidden");
@@ -343,6 +382,7 @@ function bootstrap() {
         if (!level.unlocked) return;
         audio.playConfirm();
         state.selectedLevel = level;
+        resetMission();
         renderLevelCards();
         showScreen("playing");
       });
